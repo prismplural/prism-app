@@ -394,8 +394,8 @@ void main() {
       );
 
       const fixtures = <({String label, String glyph})>[
-        (label: 'sunflower | flower', glyph: '🌻'),
-        (label: 'sun with face | sun', glyph: '🌞'),
+        (label: 'sunflower', glyph: '🌻'),
+        (label: 'sun with face', glyph: '🌞'),
         (label: 'sun', glyph: '☀️'),
       ];
 

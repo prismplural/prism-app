@@ -18,6 +18,14 @@ class SystemNameStep extends ConsumerStatefulWidget {
   static const double helperFontSize = 14;
   static const double fieldToHelperGap = 16;
 
+  /// Room under the helper copy for descenders, at the ambient text scale.
+  ///
+  /// OpenDyslexic's descenders hang below the line box the text theme gives
+  /// them, so with the body scrolled to its end the viewport edge would shave
+  /// the bottom off the last line.
+  static double helperDescenderRoom(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(helperFontSize) * 0.3;
+
   /// Text style of the name field, resolved for [context].
   static TextStyle fieldTextStyle(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -144,6 +152,7 @@ class _SystemNameStepState extends ConsumerState<SystemNameStep> {
                   ),
                   textAlign: TextAlign.center,
                 ),
+                SizedBox(height: SystemNameStep.helperDescenderRoom(context)),
               ],
             ),
           ),

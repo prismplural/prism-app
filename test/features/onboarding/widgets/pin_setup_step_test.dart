@@ -46,9 +46,9 @@ Widget _buildWidget({
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(textScaleFactor),
-        ),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScaleFactor)),
         child: PrismToastHost(child: child ?? const SizedBox.shrink()),
       ),
       home: Scaffold(body: PinSetupStep(onPinConfirmed: onPinConfirmed)),
@@ -134,30 +134,36 @@ void main() {
   });
 
   testWidgets(
-    'enables scroll fallback above 1.3x text scale so keypad is not clipped',
+    'keypad fits without scrolling at 1x and stays reachable at 1.8x',
     (tester) async {
       // Regression: at large Dynamic Type the embedded numpad was clipped at
-      // the bottom because the centered Column had no scroll fallback. At
-      // >1.3x we switch to a scrollable layout.
+      // the bottom because the centered Column had no scroll fallback. The
+      // fallback is always mounted and only scrolls when the content is too
+      // tall, so check what it does rather than whether it exists.
       final service = _FakePinLockService();
       addTearDown(tester.view.resetPhysicalSize);
       tester.view.physicalSize = const Size(1170, 2532); // 390x844 at 3x
       tester.view.devicePixelRatio = 3;
 
-      // Default scale: no scroll fallback.
+      ScrollPosition position() => tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(PinInputScreen),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+
+      // Default scale: everything fits, nothing scrolls.
       await tester.pumpWidget(
         _buildWidget(service: service, onPinConfirmed: (_) {}),
       );
       await tester.pump();
-      expect(
-        find.descendant(
-          of: find.byType(PinInputScreen),
-          matching: find.byType(SingleChildScrollView),
-        ),
-        findsNothing,
-      );
+      expect(position().maxScrollExtent, 0);
+      expect(find.text('0').hitTestable(), findsOneWidget);
 
-      // 1.8x scale: scroll fallback engages.
+      // 1.8x scale in a short window: the pad no longer fits, so it scrolls.
+      tester.view.physicalSize = const Size(1170, 1200); // 390x400 at 3x
       await tester.pumpWidget(
         _buildWidget(
           service: service,
@@ -166,16 +172,14 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(
-        find.descendant(
-          of: find.byType(PinInputScreen),
-          matching: find.byType(SingleChildScrollView),
-        ),
-        findsOneWidget,
-      );
-      // All four numpad rows are still present (0 and backspace included).
-      expect(find.text('0'), findsOneWidget);
-      expect(find.text('9'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(position().maxScrollExtent, greaterThan(0));
+      // Every numpad row can be brought on screen and tapped.
+      for (final digit in ['1', '4', '9', '0']) {
+        await tester.ensureVisible(find.text(digit));
+        await tester.pump();
+        expect(find.text(digit).hitTestable(), findsOneWidget);
+      }
     },
   );
 

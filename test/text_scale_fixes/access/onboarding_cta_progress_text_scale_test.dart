@@ -302,10 +302,17 @@ void main() {
       );
 
       // The hit target itself is inside the viewport, and a tap reaches the
-      // flow: this is the only forward action on the step.
-      final surfaceRect = tester.getRect(
-        find.ancestor(of: label, matching: find.byType(AnimatedScale)).first,
-      );
+      // flow: this is the only forward action on the step. At the largest text
+      // the whole flow scrolls on a compact phone, so scroll to it first; the
+      // entire button must then be on screen.
+      final surface = find
+          .ancestor(of: label, matching: find.byType(AnimatedScale))
+          .first;
+      await tester.ensureVisible(surface);
+      await tester.pumpAndSettle();
+      final surfaceRect = tester.getRect(surface);
+      expect(surfaceRect.top, greaterThanOrEqualTo(0));
+      expect(surfaceRect.bottom, lessThanOrEqualTo(scenario.size.height + 0.5));
       expect(surfaceRect.right, lessThanOrEqualTo(scenario.size.width + 0.5));
       expect(surfaceRect.left, greaterThanOrEqualTo(0));
 

@@ -23,6 +23,7 @@ import 'package:prism_plurality/shared/widgets/prism_loading_state.dart';
 import 'package:prism_plurality/shared/widgets/prism_inline_icon_button.dart';
 import 'package:prism_plurality/shared/widgets/prism_list_row.dart';
 import 'package:prism_plurality/shared/widgets/pin_numpad_button.dart';
+import 'package:prism_plurality/shared/widgets/pin_numpad_metrics.dart';
 
 /// Settings screen for PIN lock, biometric unlock, and auto-lock delay.
 class PinLockSettingsScreen extends ConsumerStatefulWidget {
@@ -419,6 +420,7 @@ class _CapturePinScreenState extends State<_CapturePinScreen>
     with TickerProviderStateMixin {
   String _pin = '';
   static const _pinLength = 6;
+  static const double _keySize = 72;
   bool _isSubmitting = false;
 
   late AnimationController _shakeController;
@@ -602,7 +604,7 @@ class _CapturePinScreenState extends State<_CapturePinScreen>
     );
 
     final pad = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40),
+      padding: EdgeInsets.symmetric(horizontal: _padHorizontalPadding(context)),
       child: Column(
         children: [
           for (var row = 0; row < 4; row++)
@@ -664,6 +666,34 @@ class _CapturePinScreenState extends State<_CapturePinScreen>
     return PopScope(canPop: !_isSubmitting, child: screen);
   }
 
+  /// Side padding of the pad: 40dp, given up only as far as three keys need.
+  ///
+  /// Keys widen with the digit at large text, and three of them no longer fit
+  /// between 40dp margins on a 320dp phone. Measured from the window because the
+  /// pad sits under an [IntrinsicHeight], which cannot host a [LayoutBuilder].
+  double _padHorizontalPadding(BuildContext context) {
+    const defaultPadding = 40.0;
+    const keyGap = 8.0;
+    final keysWidth =
+        3 *
+        pinNumpadKeyExtent(
+          context,
+          size: _keySize,
+          style: PinNumpadButton.digitStyle(context),
+        ).width;
+    final availableWidth =
+        MediaQuery.sizeOf(context).width -
+        MediaQuery.paddingOf(context).horizontal;
+    if (keysWidth <= availableWidth - 2 * defaultPadding) {
+      return defaultPadding;
+    }
+    // spaceEvenly puts a gap on both sides of every key.
+    return ((availableWidth - keysWidth - 4 * keyGap) / 2).clamp(
+      0.0,
+      defaultPadding,
+    );
+  }
+
   List<Widget> _buildRow(BuildContext context, int row) {
     if (row < 3) {
       return List.generate(3, (col) {
@@ -671,17 +701,17 @@ class _CapturePinScreenState extends State<_CapturePinScreen>
         return PinNumpadButton(
           label: digit,
           onTap: () => _onDigit(digit),
-          size: 72,
+          size: _keySize,
         );
       });
     }
     return [
-      const SizedBox(width: 72, height: 72),
-      PinNumpadButton(label: '0', onTap: () => _onDigit('0'), size: 72),
+      const SizedBox(width: _keySize, height: _keySize),
+      PinNumpadButton(label: '0', onTap: () => _onDigit('0'), size: _keySize),
       PinNumpadButton(
         icon: AppIcons.backspaceOutlined,
         onTap: _onBackspace,
-        size: 72,
+        size: _keySize,
         semanticLabel: context.l10n.delete,
       ),
     ];

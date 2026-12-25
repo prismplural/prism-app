@@ -249,7 +249,28 @@ void main() {
             ignoreCauseMatching: fixedHeightBarLayoutErrors,
           );
 
+          void expectCardsHoldTheirText() {
+            final cards = find.byType(PrismSectionCard);
+            expect(cards, findsWidgets);
+            for (var i = 0; i < cards.evaluate().length; i++) {
+              expectDescendantTextInside(
+                tester,
+                cards.at(i),
+                label: 'crypto card $i ($scaleLabel)',
+              );
+            }
+          }
+
+          // The page is a lazy list: check the cards around the keychain
+          // entries, then scroll back up to the engine rows and check those.
+          expectCardsHoldTheirText();
           final handleLabel = find.text('Handle');
+          await tester.scrollUntilVisible(
+            handleLabel,
+            -300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
           expect(handleLabel, findsOneWidget);
           expectStaticLabelFullyPainted(
             tester,
@@ -257,15 +278,7 @@ void main() {
             label: 'handle label ($scaleLabel)',
           );
 
-          final cards = find.byType(PrismSectionCard);
-          expect(cards, findsWidgets);
-          for (var i = 0; i < cards.evaluate().length; i++) {
-            expectDescendantTextInside(
-              tester,
-              cards.at(i),
-              label: 'crypto card $i ($scaleLabel)',
-            );
-          }
+          expectCardsHoldTheirText();
         },
       );
     }

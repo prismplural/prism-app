@@ -36,6 +36,14 @@ class PinNumpadButton extends ConsumerStatefulWidget {
   /// biometric → l10n.pinLockBiometricTitle).
   final String? semanticLabel;
 
+  /// Style of the digit on a key. Shared with callers that size the pad around
+  /// the keys, so their measurement matches what is painted.
+  static TextStyle digitStyle(BuildContext context) =>
+      Theme.of(
+        context,
+      ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w500) ??
+      const TextStyle(fontSize: 28, fontWeight: FontWeight.w500);
+
   @override
   ConsumerState<PinNumpadButton> createState() => _PinNumpadButtonState();
 }
@@ -60,9 +68,7 @@ class _PinNumpadButtonState extends ConsumerState<PinNumpadButton> {
     // Digits keep headlineMedium at the requested text size; the key grows to
     // hold that glyph box on both axes instead of clipping it. Icon-only keys
     // keep the square geometry (the icon is decorative and does not scale).
-    final digitStyle =
-        theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w500) ??
-        const TextStyle(fontSize: 28, fontWeight: FontWeight.w500);
+    final digitStyle = PinNumpadButton.digitStyle(context);
     final keyExtent = widget.label == null
         ? (width: widget.size, height: widget.size)
         : pinNumpadKeyExtent(context, size: widget.size, style: digitStyle);

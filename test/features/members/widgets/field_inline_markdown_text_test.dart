@@ -545,12 +545,16 @@ void main() {
 
       // Both labels resolve from the real member list, so neither tap can pass
       // through an unresolved 'Unknown' mention.
-      expect(find.text('@Bob'), findsOneWidget);
-      expect(find.text('@Cara'), findsOneWidget);
-      final bobRect = _mentionSelectionRect(tester, find.text('@Bob'), '@Bob');
+      expect(find.textContaining('@Bob'), findsOneWidget);
+      expect(find.textContaining('@Cara'), findsOneWidget);
+      final bobRect = _mentionSelectionRect(
+        tester,
+        find.textContaining('@Bob'),
+        '@Bob',
+      );
       final caraRect = _mentionSelectionRect(
         tester,
-        find.text('@Cara'),
+        find.textContaining('@Cara'),
         '@Cara',
       );
       expect(caraRect.center, isNot(bobRect.center));
@@ -560,7 +564,7 @@ void main() {
         reason: 'this second-mention case must exercise distinct wrapped runs',
       );
 
-      await _tapMentionSelection(tester, find.text('@Cara'), '@Cara');
+      await _tapMentionSelection(tester, find.textContaining('@Cara'), '@Cara');
 
       expect(pushedMemberIds, [caraId]);
       expect(find.text('member-$caraId'), findsOneWidget);

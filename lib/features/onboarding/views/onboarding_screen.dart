@@ -55,6 +55,9 @@ const double kOnboardingBarGap = 12;
 const double kCircleButtonSize = 48;
 const double kPillHorizontalPadding = 32;
 const double kPillVerticalPadding = 14;
+
+/// The CTA pill's outline. It insets the label on top of the padding.
+const double kPillBorderWidth = 1;
 const double kPillFontSize = 16;
 const int kPillMaxLines = 2;
 
@@ -135,54 +138,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       });
     }
 
-    // Layout policy for this flow, measured from the styles and geometry that are
-    // actually rendered:
-    //   * the readable minimum for the step header (its real title at its real
-    //     style and width, up to two lines),
-    //   * the smallest body that still shows a whole input (the name field's own
-    //     style, padding and helper line),
-    //   * the pinned chrome: the progress strip, and the bottom bar with the CTA's
-    //     label measured at the width the pill really gets,
-    //   * and whether those three fit the viewport.
-    final viewportWidth = MediaQuery.sizeOf(context).width;
-    final showStrip = !isFullScreenStep && !isCompleteStep;
-    final showBar = !isFullScreenStep && !isSelfManagedStep;
-    final showsBack = !isFirstStep && !importBusy;
-    final ctaLabel = isCompleteStep || isFirstStep
-        ? context.l10n.onboardingGetStarted
-        : context.l10n.onboardingContinue;
-    final minimumHeaderExtent = showStrip
-        ? _FlowLayoutBudget.minimumHeaderExtent(
-            context,
-            title: step.localizedTitle(
-              context,
-              frontingTerms: pendingFrontingTerms,
-            ),
-            titleStyle: Theme.of(
-              context,
-            ).textTheme.headlineLarge?.copyWith(fontSize: 28),
-            availableWidth: viewportWidth,
-          )
-        : 0.0;
-    final minimumInputExtent = _FlowLayoutBudget.minimumInputExtent(
-      context,
-      availableWidth: viewportWidth,
-    );
-    final pinnedChrome =
-        (showStrip
-            ? _FlowLayoutBudget.stripExtent(
-                showsCloseAction: hasExistingData && !importBusy,
-              )
-            : 0.0) +
-        (showBar
-            ? _FlowLayoutBudget.barExtent(
-                context,
-                ctaLabel: ctaLabel,
-                showsBack: showsBack,
-                availableWidth: viewportWidth,
-              )
-            : 0.0);
-
     return PopScope(
       canPop: hasExistingData,
       onPopInvokedWithResult: (didPop, _) {
@@ -237,6 +192,58 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
             SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
+                  // Layout policy for this flow, measured from the styles and geometry that are
+                  // actually rendered:
+                  //   * the readable minimum for the step header (its real title at its real
+                  //     style and width, up to two lines),
+                  //   * the smallest body that still shows a whole input (the name field's own
+                  //     style, padding and helper line),
+                  //   * the pinned chrome: the progress strip, and the bottom bar with the CTA's
+                  //     label measured at the width the pill really gets,
+                  //   * and whether those three fit the viewport.
+                  // Measured with this builder's context, below the Scaffold: above it the
+                  // ambient DefaultTextStyle is not the one these widgets render with, and the
+                  // budget came out tens of dp short at large text.
+                  final viewportWidth = MediaQuery.sizeOf(context).width;
+                  final showStrip = !isFullScreenStep && !isCompleteStep;
+                  final showBar = !isFullScreenStep && !isSelfManagedStep;
+                  final showsBack = !isFirstStep && !importBusy;
+                  final ctaLabel = isCompleteStep || isFirstStep
+                      ? context.l10n.onboardingGetStarted
+                      : context.l10n.onboardingContinue;
+                  final minimumHeaderExtent = showStrip
+                      ? _FlowLayoutBudget.minimumHeaderExtent(
+                          context,
+                          title: step.localizedTitle(
+                            context,
+                            frontingTerms: pendingFrontingTerms,
+                          ),
+                          titleStyle: Theme.of(
+                            context,
+                          ).textTheme.headlineLarge?.copyWith(fontSize: 28),
+                          availableWidth: viewportWidth,
+                        )
+                      : 0.0;
+                  final minimumInputExtent =
+                      _FlowLayoutBudget.minimumInputExtent(
+                        context,
+                        availableWidth: viewportWidth,
+                      );
+                  final pinnedChrome =
+                      (showStrip
+                          ? _FlowLayoutBudget.stripExtent(
+                              showsCloseAction: hasExistingData && !importBusy,
+                            )
+                          : 0.0) +
+                      (showBar
+                          ? _FlowLayoutBudget.barExtent(
+                              context,
+                              ctaLabel: ctaLabel,
+                              showsBack: showsBack,
+                              availableWidth: viewportWidth,
+                            )
+                          : 0.0);
+
                   final viewportHeight = constraints.maxHeight;
                   final tight = _FlowLayoutBudget.isTight(
                     viewportHeight: viewportHeight,
@@ -838,6 +845,7 @@ class _PillButtonState extends State<_PillButton> {
             color: fillColor,
             border: Border.all(
               color: widget.primary.withValues(alpha: canPress ? 0.5 : 0.2),
+              width: kPillBorderWidth,
             ),
           ),
           child: widget.isLoading
@@ -924,7 +932,7 @@ abstract final class _FlowLayoutBudget {
           barHorizontal -
           backExtent -
           kOnboardingBarGap -
-          2 * kPillHorizontalPadding,
+          2 * (kPillHorizontalPadding + kPillBorderWidth),
     );
     final labelHeight = _measuredTextHeight(
       context,
@@ -936,7 +944,8 @@ abstract final class _FlowLayoutBudget {
       maxWidth: pillMaxWidth,
       maxLines: kPillMaxLines,
     );
-    final pillHeight = 2 * kPillVerticalPadding + labelHeight;
+    final pillHeight =
+        2 * (kPillVerticalPadding + kPillBorderWidth) + labelHeight;
     final rowHeight = math.max(showsBack ? kCircleButtonSize : 0.0, pillHeight);
     return 2 * kOnboardingBarVerticalPadding + rowHeight;
   }
@@ -982,12 +991,13 @@ abstract final class _FlowLayoutBudget {
       maxLines: 1,
     );
     // The field's own vertical padding plus a 1dp allowance for its rounded
-    // border, then the gap and one helper line beneath it.
+    // border, then the gap and one helper line with its descender room.
     return fieldLine +
         2 * SystemNameStep.fieldVerticalPadding +
         1 +
         SystemNameStep.fieldToHelperGap +
-        helperLine;
+        helperLine +
+        SystemNameStep.helperDescenderRoom(context);
   }
 
   /// Whether the pinned layout can still hold the header's readable minimum and

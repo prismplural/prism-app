@@ -97,6 +97,23 @@ void _expectActionRowOnSheet(
   }
 }
 
+/// Scrolls the sheet body until [finder] is built, then brings it into view.
+///
+/// Drags along the body's side margin: the sharing-code field scrolls its own
+/// text, so once it holds a long code a drag that starts on it moves the code
+/// and not the sheet.
+Future<void> _scrollBodyTo(WidgetTester tester, Finder finder) async {
+  final body = find.byType(Scrollable).first;
+  final bodyRect = tester.getRect(body);
+  final margin = Offset(bodyRect.left + 12, bodyRect.center.dy);
+  for (var i = 0; i < 50 && finder.evaluate().isEmpty; i++) {
+    await tester.dragFrom(margin, const Offset(0, -120));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(loadAccessFonts);
 
@@ -193,13 +210,7 @@ void main() {
       // The body is a lazy ListView: a field below the fold is not built, so it is
       // scrolled to by its own label (never indexed among "all fields", which
       // would count only the ones that happen to exist).
-      final body = find.byType(Scrollable).first;
-      await tester.scrollUntilVisible(
-        find.text('Sharing code'),
-        120,
-        scrollable: body,
-      );
-      await tester.pumpAndSettle();
+      await _scrollBodyTo(tester, find.text('Sharing code'));
       final codeField = find.descendant(
         of: find.byWidgetPredicate(
           (widget) =>
@@ -211,12 +222,7 @@ void main() {
       await tester.enterText(codeField, longCode);
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('Your display name'),
-        120,
-        scrollable: body,
-      );
-      await tester.pumpAndSettle();
+      await _scrollBodyTo(tester, find.text('Your display name'));
       final nameField = find.descendant(
         of: find.byWidgetPredicate(
           (widget) =>
@@ -254,13 +260,7 @@ void main() {
 
     // Typing into the code field keeps the sheet usable: the field is on the
     // sheet and the actions do not move off it.
-    final body = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(
-      find.text('Sharing code'),
-      120,
-      scrollable: body,
-    );
-    await tester.pumpAndSettle();
+    await _scrollBodyTo(tester, find.text('Sharing code'));
     final codeField = find.descendant(
       of: find.byWidgetPredicate(
         (widget) =>

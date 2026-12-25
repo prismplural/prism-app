@@ -282,12 +282,40 @@ void main() {
         expect(controller.hasClients, isTrue);
         expect(controller.position.maxScrollExtent, greaterThan(0));
 
-        final switches = find.byType(PrismSwitchRow);
-        expect(switches, findsNWidgets(3));
+        // The settings are a lazy list whenever the bar stays pinned, so each
+        // switch is scrolled to by its title instead of counted up front.
+        Future<Finder> revealSwitch(String title) async {
+          final row = find.byWidgetPredicate(
+            (widget) => widget is PrismSwitchRow && widget.title == title,
+          );
+          await tester.scrollUntilVisible(
+            row,
+            60,
+            scrollable: find
+                .descendant(
+                  of: find.byType(MemberListViewSettingsSheet),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          await tester.pumpAndSettle();
+          expect(row, findsOneWidget);
+          return row;
+        }
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(MemberListViewSettingsSheet)),
+        );
         // All controls are present, including the disabled no-groups switch.
-        expect(tester.widget<PrismSwitchRow>(switches.at(0)).enabled, isFalse);
-        for (final index in [1, 2]) {
-          final row = switches.at(index);
+        final groups = await revealSwitch(l10n.memberShowGroupSectionsToggle);
+        expect(tester.widget<PrismSwitchRow>(groups).enabled, isFalse);
+        for (final title in [
+          l10n.memberListFrontButtonsTitle(
+            testFrontingTermBundle.directButtonLabel,
+          ),
+          l10n.memberShowPronounsToggle,
+        ]) {
+          final row = await revealSwitch(title);
           final target = find.descendant(
             of: row,
             matching: find.byType(Switch),

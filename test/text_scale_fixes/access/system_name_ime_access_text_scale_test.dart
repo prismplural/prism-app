@@ -178,9 +178,14 @@ Future<void> _expectParagraphLinesReachable(
   final paragraph = paragraphOf(tester, finder);
   final plainText = paragraph.text.toPlainText();
   expect(plainText, isNotEmpty, reason: reason);
-  final boxes = paragraph.getBoxesForSelection(
-    TextSelection(baseOffset: 0, extentOffset: plainText.length),
-  );
+  // Word by word, because the space a line wraps at hangs past the line's end
+  // without painting anything. Every word's box is as tall as its line.
+  final boxes = [
+    for (final word in RegExp(r'\S+').allMatches(plainText))
+      ...paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: word.start, extentOffset: word.end),
+      ),
+  ];
   expect(boxes, isNotEmpty, reason: '$reason (no line boxes)');
   _traceParagraph(
     tester,
