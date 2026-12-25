@@ -329,14 +329,14 @@ class DriftMemberGroupsRepository
       }
 
       // Pre-fetch entries for sync ops before the transaction deletes them.
-      final entriesByGroup = <String, List<domain.MemberGroupEntry>>{};
+      // Keep the raw rows: the sync entity ids are derived from columns the
+      // domain model does not carry (PK refs, sync generation).
+      final entriesByGroup = <String, List<MemberGroupEntryRow>>{};
       final groupRowsById = <String, MemberGroupRow?>{};
       final suppressedByGroup = <String, bool>{};
       final membersById = <String, member_domain.Member>{};
       for (final id in toDelete) {
-        entriesByGroup[id] = (await _dao.entriesForGroup(
-          id,
-        )).map(MemberGroupEntryMapper.toDomain).toList();
+        entriesByGroup[id] = await _dao.entriesForGroup(id);
         groupRowsById[id] = await _dao.getGroupById(id);
         suppressedByGroup[id] = await _dao.isGroupSyncSuppressed(id);
       }
@@ -358,7 +358,7 @@ class DriftMemberGroupsRepository
         if (suppressedByGroup[id] ?? false) continue;
         if (!await _shouldEmitPkBackedGroupSync(groupRowsById[id])) continue;
         final entryEntityIds = <String>[
-          for (final entry in entriesByGroup[id] ?? [])
+          for (final entry in entriesByGroup[id]!)
             _entryEntityIdForDelete(
               group: groupRowsById[id],
               entry: entry,

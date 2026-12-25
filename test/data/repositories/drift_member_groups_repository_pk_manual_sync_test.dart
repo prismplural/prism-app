@@ -1166,4 +1166,147 @@ void main() {
       expect(await db.memberGroupsDao.getAllActiveGroups(), isEmpty);
     },
   );
+
+  // Regression: every earlier test here used empty groups, so a wrong entry
+  // type that only failed once a group had members went unnoticed.
+  test('deleteGroupWithDescendants deletes ordinary groups that have members '
+      'in the parent and the subgroup', () async {
+    final createdAt = DateTime.utc(2026, 1, 1);
+
+    await db
+        .into(db.memberGroups)
+        .insert(
+          MemberGroupsCompanion.insert(
+            id: 'root',
+            name: 'Root',
+            createdAt: createdAt,
+          ),
+        );
+    await db
+        .into(db.memberGroups)
+        .insert(
+          MemberGroupsCompanion.insert(
+            id: 'child',
+            name: 'Child',
+            createdAt: createdAt,
+            parentGroupId: const Value('root'),
+          ),
+        );
+    await db
+        .into(db.members)
+        .insert(
+          MembersCompanion.insert(
+            id: 'member-1',
+            name: 'Member',
+            createdAt: createdAt,
+          ),
+        );
+    await _insertEntry(
+      db,
+      id: 'root-entry',
+      groupId: 'root',
+      memberId: 'member-1',
+    );
+    await _insertEntry(
+      db,
+      id: 'child-entry',
+      groupId: 'child',
+      memberId: 'member-1',
+    );
+
+    await repo.deleteGroupWithDescendants('root');
+
+    expect(
+      repo.deletes,
+      unorderedEquals([
+        {'table': 'member_group_entries', 'entityId': 'root-entry'},
+        {'table': 'member_groups', 'entityId': 'root'},
+        {'table': 'member_group_entries', 'entityId': 'child-entry'},
+        {'table': 'member_groups', 'entityId': 'child'},
+      ]),
+    );
+    expect(await db.memberGroupsDao.getAllActiveGroups(), isEmpty);
+    expect(await db.memberGroupsDao.getAllGroupEntries(), isEmpty);
+    final member = await (db.select(
+      db.members,
+    )..where((m) => m.id.equals('member-1'))).getSingle();
+    expect(member.isDeleted, isFalse);
+  });
+
+  test('deleteGroupWithDescendants emits canonical membership delete ids for '
+      'PK-backed groups that have members', () async {
+    final createdAt = DateTime.utc(2026, 1, 1);
+
+    await _insertPkBackedGroup(
+      db,
+      id: 'legacy-root',
+      name: 'Root',
+      pluralkitId: 'abcde',
+      pluralkitUuid: 'pk-root',
+      createdAt: createdAt,
+      lastSeenFromPkAt: DateTime.utc(2026, 2, 3),
+    );
+    await _insertPkBackedGroup(
+      db,
+      id: 'legacy-child',
+      name: 'Child',
+      pluralkitId: 'vwxyz',
+      pluralkitUuid: 'pk-child',
+      createdAt: createdAt,
+      lastSeenFromPkAt: DateTime.utc(2026, 2, 3),
+    );
+    await db.memberGroupsDao.updateGroup(
+      'legacy-child',
+      const MemberGroupsCompanion(parentGroupId: Value('legacy-root')),
+    );
+    await _insertPkLinkedMember(
+      db,
+      id: 'member-1',
+      name: 'Member',
+      pluralkitUuid: 'pk-member-1',
+      createdAt: createdAt,
+    );
+    await _insertEntry(
+      db,
+      id: 'legacy-root-entry',
+      groupId: 'legacy-root',
+      memberId: 'member-1',
+      pkGroupUuid: 'pk-root',
+      pkMemberUuid: 'pk-member-1',
+    );
+    await _insertEntry(
+      db,
+      id: 'legacy-child-entry',
+      groupId: 'legacy-child',
+      memberId: 'member-1',
+      pkGroupUuid: 'pk-child',
+      pkMemberUuid: 'pk-member-1',
+    );
+
+    await repo.deleteGroupWithDescendants('legacy-root');
+
+    expect(
+      repo.deletes,
+      unorderedEquals([
+        {
+          'table': 'member_group_entries',
+          'entityId': _deterministicPkEntryId('pk-root', 'pk-member-1'),
+        },
+        {
+          'table': 'member_groups',
+          'entityId': _canonicalPkGroupEntityId('pk-root'),
+        },
+        {
+          'table': 'member_group_entries',
+          'entityId': _deterministicPkEntryId('pk-child', 'pk-member-1'),
+        },
+        {
+          'table': 'member_groups',
+          'entityId': _canonicalPkGroupEntityId('pk-child'),
+        },
+      ]),
+    );
+    expect(await db.memberGroupsDao.getAllActiveGroups(), isEmpty);
+    expect(await db.memberGroupsDao.getAllGroupEntries(), isEmpty);
+  });
 }
