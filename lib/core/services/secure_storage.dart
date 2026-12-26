@@ -409,6 +409,23 @@ Future<SecureReadResult> safeSecureRead(
   }
 }
 
+/// Error code our Linux plugin fork reports when the Secret Service (GNOME
+/// Keyring, KWallet, oo7…) is not running, or its keyring stayed locked.
+const kLinuxKeyringUnavailableCode = 'KeyringLocked';
+
+/// Whether this Linux session has no usable keyring. Nothing can be read,
+/// written or erased until there is one, so startup must stop before any screen
+/// that interprets the failure as lost keys or leftover data. Always false on
+/// other platforms.
+Future<bool> isLinuxKeyringUnavailable({
+  FlutterSecureStorage storage = secureStorage,
+  bool? isLinux,
+}) async {
+  if (!(isLinux ?? (!kIsWeb && Platform.isLinux))) return false;
+  final probe = await safeSecureRead('prism.keyring_probe', storage: storage);
+  return probe.code == kLinuxKeyringUnavailableCode;
+}
+
 /// Read every entry from secure storage, classifying any [PlatformException]
 /// into a [SecureReadAllResult].
 Future<SecureReadAllResult> safeSecureReadAll({

@@ -434,6 +434,30 @@ void main() {
     );
   });
 
+  testWidgets('linuxKeyringUnavailable explains the fix and never offers an '
+      'erase', (tester) async {
+    var exitCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ResetRecoveryScreen(
+          mode: ResetRecoveryScreenMode.linuxKeyringUnavailable,
+          appExit: () async => exitCalls += 1,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Prism needs your system keyring'), findsOneWidget);
+    expect(find.textContaining('GNOME Keyring'), findsOneWidget);
+    expect(find.textContaining('existing data'), findsNothing);
+    expect(find.textContaining('Erase'), findsNothing);
+    expect(find.textContaining('Reset'), findsNothing);
+
+    await tester.tap(find.widgetWithText(PrismButton, 'Close Prism'));
+    await tester.pumpAndSettle();
+    expect(exitCalls, 1);
+  });
+
   group('keychainUnavailable mode', () {
     testWidgets('renders temporary-unavailability copy', (tester) async {
       await tester.pumpWidget(

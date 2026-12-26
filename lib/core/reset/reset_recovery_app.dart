@@ -27,6 +27,10 @@ enum ResetRecoveryScreenMode {
   /// to retry/restart. No reset, no erase. Distinct from [keychainUnreadable],
   /// which is for a genuinely lost/corrupt key.
   keychainUnavailable,
+
+  /// Linux only: no keyring service is running, or it can't be used. Nothing
+  /// is lost and an erase could not succeed, so this only explains the fix.
+  linuxKeyringUnavailable,
 }
 
 /// Diagnostic handoff outcome for the recovery screen.
@@ -167,7 +171,9 @@ class _ResetRecoveryScreenState extends State<ResetRecoveryScreen> {
       ResetRecoveryScreenMode.freshInstallAnomaly =>
         Icons.warning_amber_rounded,
       ResetRecoveryScreenMode.keychainUnreadable => Icons.lock_outline,
-      ResetRecoveryScreenMode.keychainUnavailable => Icons.lock_clock_outlined,
+      ResetRecoveryScreenMode.keychainUnavailable ||
+      ResetRecoveryScreenMode.linuxKeyringUnavailable =>
+        Icons.lock_clock_outlined,
       _ => Icons.check_circle_outline,
     };
     final headerIconColor = (isAnomaly || isKeychainUnreadable)
@@ -226,6 +232,14 @@ class _ResetRecoveryScreenState extends State<ResetRecoveryScreen> {
                     ..._buildFreshInstallAnomalyActions(colorScheme)
                   else if (isKeychainUnavailable)
                     ..._buildKeychainUnavailableActions(colorScheme)
+                  else if (_mode ==
+                      ResetRecoveryScreenMode.linuxKeyringUnavailable)
+                    PrismButton(
+                      label: 'Close Prism',
+                      onPressed: _restartAndTryAgain,
+                      enabled: !_busy,
+                      tone: PrismButtonTone.filled,
+                    )
                   else if (isKeychainUnreadable)
                     ..._buildKeychainUnreadableActions(colorScheme)
                   else
@@ -534,6 +548,8 @@ class _ResetRecoveryScreenState extends State<ResetRecoveryScreen> {
       'Local data cannot be unlocked',
     ResetRecoveryScreenMode.keychainUnavailable =>
       'Secure storage is temporarily unavailable',
+    ResetRecoveryScreenMode.linuxKeyringUnavailable =>
+      'Prism needs your system keyring',
   };
 
   String get _message => switch (_mode) {
@@ -550,6 +566,11 @@ class _ResetRecoveryScreenState extends State<ResetRecoveryScreen> {
     ResetRecoveryScreenMode.keychainUnavailable =>
       "Prism couldn't reach this device's secure storage just now. This is "
           'usually temporary and your data is safe.',
+    ResetRecoveryScreenMode.linuxKeyringUnavailable =>
+      'Prism keeps its encryption key in your system keyring, but the keyring '
+          "is locked, not set up or isn't running. Nothing has been erased.\n\n"
+          'Unlock your keyring, or install and start a keyring service such as '
+          'GNOME Keyring, KWallet or oo7. Then reopen Prism.',
   };
 
   Future<void> _loadContinueAvailability() async {

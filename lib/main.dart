@@ -25,6 +25,7 @@ import 'package:prism_plurality/core/reset/reset_recovery_app.dart';
 import 'package:prism_plurality/core/services/app_data_dir.dart';
 import 'package:prism_plurality/core/services/biometric_service.dart';
 import 'package:prism_plurality/core/services/build_info.dart';
+import 'package:prism_plurality/core/services/desktop_preferences_repair.dart';
 import 'package:prism_plurality/core/services/error_reporting_service.dart';
 import 'package:prism_plurality/core/services/runtime_dek_store.dart';
 import 'package:prism_plurality/core/services/screen_security_service.dart';
@@ -77,6 +78,19 @@ void main() async {
     ErrorReportingService.instance.report(error.toString(), stackTrace: stack);
     return kReleaseMode; // In debug, let the error propagate to show the error overlay
   };
+
+  await repairDamagedDesktopPreferences();
+
+  // Without a keyring, the checks below misread the failure as leftover data or
+  // a lost key and offer an erase that cannot work.
+  if (await isLinuxKeyringUnavailable()) {
+    runApp(
+      const ResetRecoveryApp(
+        mode: ResetRecoveryScreenMode.linuxKeyringUnavailable,
+      ),
+    );
+    return;
+  }
 
   // Platform key stores can survive app uninstall/reinstall. Before any
   // providers hydrate release app state, block startup if the install marker
@@ -168,9 +182,15 @@ void main() async {
   // can read the diagnostic via Riverpod when they don't have a direct
   // reference.
   if (appProbe.state == DbStartupState.unrecoverable) {
+    // With no database there is no old key to lose: the keyring refused to
+    // store a new one (for example, its password prompt was dismissed).
+    final keyringRefused =
+        Platform.isLinux && !(await getDatabaseFile()).existsSync();
     runApp(
       ResetRecoveryApp(
-        mode: ResetRecoveryScreenMode.keychainUnreadable,
+        mode: keyringRefused
+            ? ResetRecoveryScreenMode.linuxKeyringUnavailable
+            : ResetRecoveryScreenMode.keychainUnreadable,
         diagnostic: combinedDiagnostic,
       ),
     );
