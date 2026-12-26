@@ -436,7 +436,8 @@ class SetupDeviceSheetContentState
       unawaited(_cancelActiveCeremony());
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error =
+            PrismSyncStructuredError.tryParse(e)?.userMessage ?? e.toString();
         _step = _InitiatorStep.error;
       });
     }
