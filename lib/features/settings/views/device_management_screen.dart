@@ -18,11 +18,29 @@ import 'package:prism_plurality/shared/widgets/prism_switch_row.dart';
 import 'package:prism_plurality/shared/widgets/prism_top_bar.dart';
 import 'package:prism_plurality/shared/extensions/app_localizations_extension.dart';
 
-class DeviceManagementScreen extends ConsumerWidget {
+class DeviceManagementScreen extends ConsumerStatefulWidget {
   const DeviceManagementScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DeviceManagementScreen> createState() =>
+      _DeviceManagementScreenState();
+}
+
+class _DeviceManagementScreenState
+    extends ConsumerState<DeviceManagementScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // The list is kept after the screen closes, and pairing or another device
+    // may have changed the group since then.
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).invalidate(deviceListProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final devicesAsync = ref.watch(deviceListProvider);
     final currentDeviceId = ref.watch(nodeIdProvider).value;
 
