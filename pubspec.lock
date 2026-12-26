@@ -1188,8 +1188,8 @@ packages:
     dependency: "direct main"
     description:
       path: "dart/packages/prism_sync"
-      ref: "b61494c8fea46e1ab355c2ab8bff4bb67db85c14"
-      resolved-ref: "b61494c8fea46e1ab355c2ab8bff4bb67db85c14"
+      ref: b61494c8fea46e1ab355c2ab8bff4bb67db85c14
+      resolved-ref: b61494c8fea46e1ab355c2ab8bff4bb67db85c14
       url: "https://github.com/prismplural/prism-sync.git"
     source: git
     version: "0.1.1"
@@ -1197,8 +1197,8 @@ packages:
     dependency: "direct main"
     description:
       path: "dart/packages/prism_sync_drift"
-      ref: "b61494c8fea46e1ab355c2ab8bff4bb67db85c14"
-      resolved-ref: "b61494c8fea46e1ab355c2ab8bff4bb67db85c14"
+      ref: b61494c8fea46e1ab355c2ab8bff4bb67db85c14
+      resolved-ref: b61494c8fea46e1ab355c2ab8bff4bb67db85c14
       url: "https://github.com/prismplural/prism-sync.git"
     source: git
     version: "0.1.1"
@@ -1206,8 +1206,8 @@ packages:
     dependency: "direct main"
     description:
       path: "dart/packages/prism_sync_flutter"
-      ref: "b61494c8fea46e1ab355c2ab8bff4bb67db85c14"
-      resolved-ref: "b61494c8fea46e1ab355c2ab8bff4bb67db85c14"
+      ref: b61494c8fea46e1ab355c2ab8bff4bb67db85c14
+      resolved-ref: b61494c8fea46e1ab355c2ab8bff4bb67db85c14
       url: "https://github.com/prismplural/prism-sync.git"
     source: git
     version: "0.1.1"
