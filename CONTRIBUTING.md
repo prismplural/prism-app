@@ -14,7 +14,7 @@ AI assistance is welcome. Read [AI_POLICY.md](AI_POLICY.md) before submitting as
 
 ## Build the app
 
-Install Flutter, Rust through rustup, Git, and the platform tools for the device you want to run on. The Dart constraint is `^3.11.1`; the checked-in CI workflow uses Flutter **3.44.1**. Native code is built as part of the Flutter build.
+Install Flutter, Rust through rustup, Git, and the platform tools for the device you want to run on. CI and release builds use Flutter **3.50.4**. Use that SDK locally to reproduce the checked-in lockfile. Native code is built as part of the Flutter build.
 
 Fork this repository on GitHub, then clone your fork:
 
