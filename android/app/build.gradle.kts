@@ -18,10 +18,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     // Release signing reads from app/key.properties (never commit this file or the keystore).
     // One-time setup:
     //   1. Generate keystore:
@@ -93,6 +89,12 @@ android {
             signingConfig = if (hasRelease) signingConfigs.getByName("release")
                             else signingConfigs.getByName("debug")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

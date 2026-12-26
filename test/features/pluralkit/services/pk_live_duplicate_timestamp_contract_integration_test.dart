@@ -16,10 +16,8 @@ import 'dart:io' show Platform;
 import 'dart:math' show Random;
 
 import 'package:http/io_client.dart' as http_io;
-// Use the pure Dart test package so Flutter's widget-test HTTP override does
-// not intercept live PluralKit requests.
-// ignore: depend_on_referenced_packages
-import 'package:test/test.dart';
+// Keep these as plain test() cases so no widget binding overrides HTTP.
+import 'package:flutter_test/flutter_test.dart';
 
 import 'package:prism_plurality/features/pluralkit/services/pluralkit_client.dart';
 

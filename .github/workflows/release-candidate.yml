@@ -53,7 +53,7 @@ permissions:
 env:
   # Pin the SDK used for release candidates; full SDK revisions are recorded
   # in each build receipt. This version declares NDK 28.2.13676358 and SDK 36.
-  FLUTTER_VERSION: '3.44.8'
+  FLUTTER_VERSION: '3.50.4'
   FLUTTER_CHANNEL: 'stable'
   # Pin the native compiler instead of following a moving stable channel.
   RUST_VERSION: '1.100.0'

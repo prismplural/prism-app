@@ -19,10 +19,8 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:http/http.dart' as http;
-// Use the pure Dart test package so Flutter's widget-test HTTP override does
-// not intercept live PluralKit requests.
-// ignore: depend_on_referenced_packages
-import 'package:test/test.dart';
+// Keep these as plain test() cases so no widget binding overrides HTTP.
+import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:prism_plurality/core/constants/fronting_namespaces.dart';

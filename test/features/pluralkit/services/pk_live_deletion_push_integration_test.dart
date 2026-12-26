@@ -18,10 +18,8 @@ import 'dart:math' show Random;
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:http/http.dart' as http;
-// Use the pure Dart test package so Flutter's widget-test HTTP override does
-// not intercept live PluralKit requests.
-// ignore: depend_on_referenced_packages
-import 'package:test/test.dart';
+// Keep these as plain test() cases so no widget binding overrides HTTP.
+import 'package:flutter_test/flutter_test.dart';
 
 import 'package:prism_plurality/core/database/app_database.dart';
 import 'package:prism_plurality/data/repositories/drift_fronting_session_repository.dart';

@@ -6,6 +6,12 @@ analyzer:
     - "**/*.freezed.dart"
     # Analyzer plugin with its own dependencies; analyzed and tested on its own.
     - "packages/prism_lints/**"
+    - build/**
+    - android/**
+    - ios/**
+    - windows/**
+    - macos/**
+    - linux/**
   # Warnings fail scripts/test_fast.sh; infos do not. These lints each match a
   # class of bug this app has shipped, so they are promoted from info.
   errors:

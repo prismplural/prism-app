@@ -21,7 +21,7 @@ jobs:
             clang cmake pkg-config libasound2-dev libsqlite3-dev ripgrep
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.1'
+          flutter-version: '3.50.4'
           channel: stable
           cache: true
       - run: flutter pub get
@@ -63,7 +63,7 @@ jobs:
           shared-key: prism-app-native-tests
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.44.1'
+          flutter-version: '3.50.4'
           channel: stable
           cache: true
       - run: flutter pub get

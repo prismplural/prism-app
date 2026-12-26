@@ -5760,7 +5760,7 @@ class PluralKitSyncService {
           // divergence can be classified as local-reorder vs PK-reorder.
           _lastObservedLocalPushOrder = List.unmodifiable(localPkIdsForPush);
         }
-        return _repairUnstampedEntrants(
+        return await _repairUnstampedEntrants(
           localActive: localActive,
           localIdToPkId: localIdToPkId,
           pkCurrent: pkCurrent,

@@ -23,28 +23,24 @@ Set<String> _versions(RegExp pattern, String yaml) =>
     pattern.allMatches(yaml).map((match) => match.group(1)!).toSet();
 
 void main() {
-  test('desktop release workflow pins the same Flutter as normal CI', () {
-    final desktop = File('.github/workflows/desktop.yaml').readAsStringSync();
+  test('all builds use the Flutter SDK tested by normal CI', () {
     final ci = File('.github/workflows/test.yml').readAsStringSync();
-
-    final ciPins = _versions(_flutterVersionLiteral, ci);
-    expect(ciPins, isNotEmpty, reason: 'Normal CI must pin a Flutter version.');
-
+    final pins = _versions(_flutterVersionLiteral, ci);
     expect(
-      _versions(_workspacePin, desktop),
-      ciPins,
-      reason:
-          'desktop.yaml FLUTTER_VERSION must match the .github/workflows/'
-          'test.yml flutter-version, so release builds use the toolchain CI '
-          'tested.',
+      pins,
+      hasLength(1),
+      reason: 'CI must pin exactly one Flutter version.',
     );
 
-    expect(
-      _versions(_flutterVersionLiteral, desktop),
-      isEmpty,
-      reason:
-          'desktop.yaml steps must use `flutter-version: '
-          r'${{ env.FLUTTER_VERSION }}` instead of their own literal pin.',
-    );
+    for (final file in [
+      'desktop.yaml',
+      'release-candidate.yml',
+      'release-toolchain-check.yml',
+    ]) {
+      final yaml = File('.github/workflows/$file').readAsStringSync();
+      expect(_versions(_workspacePin, yaml), pins, reason: file);
+      expect(_versions(_flutterVersionLiteral, yaml), isEmpty, reason: file);
+      expect(yaml, contains(r'${{ env.FLUTTER_VERSION }}'), reason: file);
+    }
   });
 }

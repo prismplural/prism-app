@@ -97,7 +97,7 @@ class FrontingMigrationBreadcrumbLog {
   Future<List<FrontingMigrationBreadcrumb>> readAll() async {
     try {
       final file = await _file();
-      return _readUnsafe(file);
+      return await _readUnsafe(file);
     } catch (e) {
       debugPrint('[FrontingMigrationBreadcrumbLog] readAll failed: $e');
       return const <FrontingMigrationBreadcrumb>[];

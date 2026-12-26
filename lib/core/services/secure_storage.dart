@@ -677,7 +677,7 @@ Future<SecureDeleteResult> safeSecureDeleteAll({
     if (injected != null) throw injected;
     await runLockedSecureStorageOp(() => storage.deleteAll());
     if (_shouldProbeMacLegacyKeychain(storage)) {
-      return _deleteAllMacLegacyKeychainEntries();
+      return await _deleteAllMacLegacyKeychainEntries();
     }
     return const SecureDeleteResult();
   } on PlatformException catch (e) {
