@@ -154,6 +154,16 @@ class SyncSetupNotifier extends Notifier<SyncSetupState> {
     } on SyncDbUnrecoverableException {
       state = state.copyWith(error: _syncDatabaseRepairRequiredMessage);
       return;
+    } catch (e, st) {
+      ErrorReportingService.instance.report(
+        'Sync setup could not create the sync handle: $e',
+        severity: ErrorSeverity.error,
+        stackTrace: st,
+      );
+      state = state.copyWith(
+        error: "Couldn't start sync setup. Restart Prism and try again.",
+      );
+      return;
     }
 
     state = state.copyWith(step: SyncSetupStep.enterPhrase, error: null);

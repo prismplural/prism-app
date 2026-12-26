@@ -92,6 +92,7 @@ class _FakePrismSyncHandleNotifier extends PrismSyncHandleNotifier {
 
   ffi.PrismSyncHandle? _handle;
   String? lastRelayUrl;
+  Object? createError;
 
   @override
   Future<ffi.PrismSyncHandle?> build() async => _handle;
@@ -99,6 +100,7 @@ class _FakePrismSyncHandleNotifier extends PrismSyncHandleNotifier {
   @override
   Future<ffi.PrismSyncHandle> createHandle({required String relayUrl}) async {
     lastRelayUrl = relayUrl;
+    if (createError case final error?) throw error;
     return _handle!;
   }
 
@@ -613,6 +615,27 @@ void main() {
         expect(handleNotifier.lastRelayUrl, isNull);
       },
     );
+
+    test('proceedToEnterPhrase shows an error when the handle fails', () async {
+      final handleNotifier = _FakePrismSyncHandleNotifier(
+        const _FakePrismSyncHandle(),
+      )..createError = Exception('no keyring');
+      final container = makeContainer(handleNotifier: handleNotifier);
+      final setup = container.read(syncSetupProvider.notifier);
+      setup.setRelayUrl('https://example.com');
+
+      await setup.proceedToEnterPhrase();
+      expect(container.read(syncSetupProvider).step, SyncSetupStep.intro);
+      expect(
+        container.read(syncSetupProvider).error,
+        contains("Couldn't start sync setup"),
+      );
+
+      handleNotifier.createError = null;
+      await setup.proceedToEnterPhrase();
+      expect(container.read(syncSetupProvider).step, SyncSetupStep.enterPhrase);
+      expect(container.read(syncSetupProvider).error, isNull);
+    });
 
     test(
       'submitPhrase surfaces clean error when handle was invalidated',
