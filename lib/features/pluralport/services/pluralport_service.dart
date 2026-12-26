@@ -125,9 +125,14 @@ class _ExportMediaState {
   /// remaining attachment.
   bool remoteLimitReported = false;
 
+  /// Set when a fetch times out. The timer can fire just before [_watch]
+  /// reaches the deadline, so the elapsed time alone is not enough.
+  bool remoteDeadlineReached = false;
+
   /// Whether another authenticated fetch fits the item, byte and time caps.
   bool get canFetchRemote =>
       recovery != null &&
+      !remoteDeadlineReached &&
       remoteAttempts < limits.maxRemoteItems &&
       remoteBytes < limits.maxRemoteBytes &&
       _watch.elapsed < limits.remoteDeadline;
@@ -1138,6 +1143,7 @@ class PluralPortService {
           )
           .timeout(state.remainingRemoteTime);
     } on TimeoutException {
+      state.remoteDeadlineReached = true;
       return (bytes: null, failure: 'recovery_deadline');
     } on Object {
       return (bytes: null, failure: 'fetch_failed');
