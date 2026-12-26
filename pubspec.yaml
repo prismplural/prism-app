@@ -89,17 +89,17 @@ dependencies:
     git:
       url: https://github.com/prismplural/prism-sync.git
       path: dart/packages/prism_sync
-      ref: 726b29376d2756e3702d2ac3fc4ae07c9556d138
+      ref: b61494c8fea46e1ab355c2ab8bff4bb67db85c14
   prism_sync_drift:
     git:
       url: https://github.com/prismplural/prism-sync.git
       path: dart/packages/prism_sync_drift
-      ref: 726b29376d2756e3702d2ac3fc4ae07c9556d138
+      ref: b61494c8fea46e1ab355c2ab8bff4bb67db85c14
   prism_sync_flutter:
     git:
       url: https://github.com/prismplural/prism-sync.git
       path: dart/packages/prism_sync_flutter
-      ref: 726b29376d2756e3702d2ac3fc4ae07c9556d138
+      ref: b61494c8fea46e1ab355c2ab8bff4bb67db85c14
   flutter_rust_bridge: 2.12.0
   pointycastle: ^4.0.0
   crypto: ^3.0.6
