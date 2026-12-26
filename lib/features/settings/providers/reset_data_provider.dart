@@ -75,6 +75,9 @@ class _PlatformResetSecureStore implements ResetSecureStore {
 
   @override
   Future<void> delete(String key) async {
+    // TODO(use-result): should a reset report keys it failed to delete
+    // instead of completing as if the keychain were clean?
+    // ignore: unused_result
     await safeSecureDelete(key);
   }
 
@@ -86,6 +89,8 @@ class _PlatformResetSecureStore implements ResetSecureStore {
 
   @override
   Future<void> deleteAll() async {
+    // TODO(use-result): same question as delete() above.
+    // ignore: unused_result
     await safeSecureDeleteAll();
   }
 }

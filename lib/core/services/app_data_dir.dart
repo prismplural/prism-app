@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:prism_plurality/core/database/database_encryption.dart';
@@ -42,6 +43,9 @@ Future<Directory> getAppDataDir() {
 
 Future<Directory> _getMigratedWindowsAppDataDir() async {
   final dir = await getApplicationSupportDirectory();
+  // The startup gate in main.dart already acts on shouldBlockStartup; this is
+  // the idempotent re-check on later lookups.
+  // ignore: unused_result
   await migrateWindowsLegacyAppSupportDirIfNeeded(currentDir: dir);
   return dir;
 }
@@ -78,6 +82,7 @@ class WindowsAppSupportMigrationResult {
 /// EXE VERSIONINFO `CompanyName` and `ProductName` fields. Changing those fields
 /// for user-facing branding moved Prism's database, secure-storage file, and
 /// shared preferences unless we explicitly bring the old directory forward.
+@useResult
 Future<WindowsAppSupportMigrationResult>
 migrateWindowsLegacyAppSupportDirIfNeeded({
   Directory? currentDir,

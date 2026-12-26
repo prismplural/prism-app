@@ -701,6 +701,7 @@ void main() {
       expect(resolution.direction, PkSyncDirection.bidirectional);
 
       // Step 3: applyFronterResolution — user picks co-front (both Alice + Bob).
+      // ignore: unused_result -- asserted through controller state below.
       await ctrl.applyFronterResolution(
         chosenLocalMemberIds: {'l1', 'l2'},
         direction: resolution.direction,

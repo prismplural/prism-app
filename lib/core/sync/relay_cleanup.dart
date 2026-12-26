@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 import 'package:prism_sync/generated/api.dart' as ffi;
 
 /// Shared relay-side cleanup helpers used by both setup-failure rollback
@@ -89,6 +89,7 @@ bool isAtomicRevokeRequiredError(Object error) {
 ///   deregister failure except the relay's multi-device atomic-revoke conflict.
 ///   That conflict means peers still exist, so the group-delete fallback is not
 ///   appropriate.
+@useResult
 Future<RelayCleanupOutcome> cleanupRelayRegistration({
   required ffi.PrismSyncHandle handle,
   required String syncId,
@@ -209,6 +210,7 @@ class FirstDeviceRollbackResult {
 /// silent no-op: the FFI is contractually supposed to return JSON, and a
 /// schema mismatch is itself a non-fatal warning, not a setup-blocking
 /// failure).
+@useResult
 FirstDeviceRollbackResult? parseFirstDeviceRollbackResult(String raw) {
   Map<String, dynamic> map;
   try {
@@ -235,6 +237,7 @@ FirstDeviceRollbackResult? parseFirstDeviceRollbackResult(String raw) {
 /// Returns `null` if the FFI itself threw (network glitch in the FFI layer,
 /// handle disposed, etc.). Callers should log the `null` case as a warning
 /// but never propagate it.
+@useResult
 Future<FirstDeviceRollbackResult?> rollbackFirstDeviceRegistration({
   required ffi.PrismSyncHandle handle,
   Future<String> Function({required ffi.PrismSyncHandle handle})? rollbackFn,

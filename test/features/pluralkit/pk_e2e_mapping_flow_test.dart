@@ -290,6 +290,7 @@ void main() {
       expect(state.decisionsByLocalId, isEmpty);
 
       // Apply in one pass.
+      // ignore: unused_result -- asserted through controller state below.
       await container.read(pkMappingControllerProvider.notifier).apply();
 
       final after = container.read(pkMappingControllerProvider).value!;
@@ -350,6 +351,7 @@ void main() {
       expect(state.decisionsByLocalId.values.whereType<PkPushNewDecision>(),
           hasLength(5));
 
+      // ignore: unused_result -- asserted through controller state below.
       await container.read(pkMappingControllerProvider.notifier).apply();
 
       // 5 push-new calls to PK.

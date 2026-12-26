@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:prism_plurality/core/constants/app_constants.dart';
@@ -1619,6 +1620,7 @@ class DevicePairingNotifier extends Notifier<PairingState> {
   /// returns the resulting [ApplyOutcomeFailure]. Credentials are NOT wiped
   /// on timeout — the caller routes to `snapshotFailure` so the user can
   /// retry or explicitly cancel.
+  @useResult
   Future<ApplyOutcome> _awaitApplyOutcomeWithWatchdog({
     required ffi.PrismSyncHandle handle,
     required Future<ApplyOutcome> outcomeFuture,
@@ -1677,6 +1679,7 @@ class DevicePairingNotifier extends Notifier<PairingState> {
   /// Test-only wrapper around the private apply-outcome watchdog so unit
   /// tests can verify the idle-reset policy (Finding B regression).
   @visibleForTesting
+  @useResult
   Future<ApplyOutcome> awaitApplyOutcomeWithWatchdogForTest({
     required ffi.PrismSyncHandle handle,
     required Future<ApplyOutcome> outcomeFuture,

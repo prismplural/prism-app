@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:meta/meta.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:prism_plurality/core/database/app_database.dart';
@@ -1289,6 +1290,9 @@ class PluralKitSyncService {
   /// Skip/Link decisions keyed by the previous session's local member IDs
   /// would otherwise silently skip or link members the user never saw.
   Future<void> clearToken() async {
+    // TODO(use-result): if this delete fails the token stays in the keychain
+    // while the UI shows disconnected; abort the disconnect, or retry later?
+    // ignore: unused_result
     await storage_config.safeSecureDelete(_pkTokenKey, storage: _secureStorage);
     await _syncDao.upsertSyncState(
       const PluralKitSyncStateCompanion(
@@ -6299,6 +6303,7 @@ class PluralKitSyncService {
   /// existing auth-log / 429-backoff behaviors; benign no-ops are `skipped` and
   /// a successful pull (or a successful "nothing new") is `ok`. We still do NOT
   /// throw and do NOT auto-clear the token here — classification only.
+  @useResult
   Future<PkPollOutcome> pollFrontersOnly() async {
     if (!_state.canAutoSync) return PkPollOutcome.skipped;
     // The poll used to CHECK `isSyncing` but

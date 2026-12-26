@@ -28,7 +28,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:drift/drift.dart' show TableUpdate;
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:meta/meta.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:prism_sync/generated/api.dart' as ffi;
 
@@ -412,6 +412,7 @@ class FrontingMigrationService {
   /// prior value and the caller can retry. On failure of a post-tx
   /// step, settings stay at `'inProgress'` and the user can recover
   /// via [resumeCleanup].
+  @useResult
   Future<MigrationResult> runMigrationDestructive({
     required MigrationMode mode,
     required DeviceRole role,
@@ -519,6 +520,7 @@ class FrontingMigrationService {
   /// `failed` outcome with the export file preserved on disk so a
   /// retry can re-use it. A non-null `Uri` is treated as a successful
   /// hand-off and the destructive phase proceeds.
+  @useResult
   Future<MigrationResult> runMigration({
     required MigrationMode mode,
     required DeviceRole role,
@@ -585,6 +587,7 @@ class FrontingMigrationService {
   /// which operates on storage directly without touching the engine.
   /// This sidesteps the configure-briefly path that had a
   /// relay-reconnect bug.
+  @useResult
   Future<MigrationResult> resumeCleanup() async {
     final currentMode = await db.systemSettingsDao
         .readPendingFrontingMigrationMode();
@@ -615,6 +618,7 @@ class FrontingMigrationService {
   /// would otherwise mis-classify "engine never configured because
   /// Rust persistent state was never cleared" as "reset already
   /// succeeded."
+  @useResult
   Future<MigrationResult> _runPostTransactionCleanup({
     required File? exportFile,
     required _MigrationCounters counters,
@@ -798,6 +802,7 @@ class FrontingMigrationService {
     );
   }
 
+  @useResult
   MigrationResult _failPostTx({
     required File? exportFile,
     required _MigrationCounters counters,

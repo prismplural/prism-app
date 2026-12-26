@@ -156,7 +156,7 @@ void main() {
       SyncRecordMixin.installCaptureSinkForTesting(captured.add);
       addTearDown(SyncRecordMixin.removeCaptureSinkForTesting);
 
-      await service.repairMemberSessionInvariants();
+      expect((await service.repairMemberSessionInvariants()).isSuccess, isTrue);
 
       final endOps = captured.where(
         (o) =>
@@ -398,7 +398,7 @@ void main() {
           ),
         );
 
-        await svc.startSleep(startTime: DateTime(2026, 3, 11, 22));
+        expect((await svc.startSleep(startTime: DateTime(2026, 3, 11, 22))).isSuccess, isTrue);
 
         final hostRows = repo.sessions.where((s) => s.memberId == 'host');
         expect(hostRows.where((s) => s.isActive), hasLength(1));

@@ -40,6 +40,7 @@ void main() {
 
   Future<void> cleanup() async {
     for (var i = 0; i < fanout; i++) {
+      // ignore: unused_result -- test fixture setup/cleanup, best-effort.
       await safeSecureDelete('$keyPrefix$i');
     }
   }

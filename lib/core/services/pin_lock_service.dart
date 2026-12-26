@@ -193,8 +193,15 @@ class PinLockService {
   Future<void> clearPin() => _pinSlotLock.synchronized(_clearPinUnlocked);
 
   Future<void> _clearPinUnlocked() async {
+    // TODO(pin-storage): should clearPin report a failed delete instead of
+    // completing as if the PIN were removed?
+    // ignore: unused_result
     await safeSecureDelete(_pinHashKey);
+    // TODO(pin-storage): as above.
+    // ignore: unused_result
     await safeSecureDelete(_pinSaltKey);
+    // TODO(pin-storage): as above.
+    // ignore: unused_result
     await safeSecureDelete(_pinHashVersionKey);
   }
 
@@ -267,9 +274,16 @@ class PinLockService {
     try {
       final newHash = await _hashPinArgon2idOffMainIsolate(pin, salt);
       final newHashBase64 = base64Encode(Uint8List.fromList(newHash));
+      // TODO(pin-storage): a failed write leaves a mixed hash/version pair;
+      // should the migration abort and keep the legacy verifier?
+      // ignore: unused_result
       await safeSecureWrite(_pinHashKey, newHashBase64);
+      // TODO(pin-storage): as above.
+      // ignore: unused_result
       await safeSecureWrite(_pinHashVersionKey, '2');
       // Migrated inline — clear the force-migrate boot counter.
+      // TODO(pin-storage): does a stale boot counter matter if this fails?
+      // ignore: unused_result
       await safeSecureDelete(_legacyPinBootCounterKey);
     } catch (_) {
       // Migration failed — will retry on next unlock. SHA-256 still works.
@@ -312,6 +326,8 @@ class PinLockService {
     // No PIN, or already Argon2id → nothing to migrate. Reset the counter so a
     // future legacy slot starts its window fresh.
     if (!hasPin || versionRead.value == '2') {
+      // TODO(pin-storage): does a stale boot counter matter if this fails?
+      // ignore: unused_result
       await safeSecureDelete(_legacyPinBootCounterKey);
       return false;
     }
@@ -328,12 +344,16 @@ class PinLockService {
         'Argon2id PIN at the lock screen.',
       );
       await _clearPinUnlocked();
+      // TODO(pin-storage): does a stale boot counter matter if this fails?
+      // ignore: unused_result
       await safeSecureDelete(_legacyPinBootCounterKey);
       // Surface the slot as needing re-entry via the degraded-state banner.
       await _degradedState.updateSlot('pin', SlotState.unreadable);
       return true;
     }
 
+    // TODO(pin-storage): should a failed counter write be reported?
+    // ignore: unused_result
     await safeSecureWrite(_legacyPinBootCounterKey, next.toString());
     return false;
   }

@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart';
 import 'package:prism_plurality/core/database/app_database.dart';
 import 'package:prism_plurality/core/mutations/app_failure.dart';
 import 'package:prism_plurality/core/mutations/mutation_result.dart';
@@ -43,6 +44,7 @@ class MutationRunner {
   /// this the enqueued ops sit undelivered until the next ambient drain.
   final void Function()? onCommitted;
 
+  @useResult
   Future<MutationResult<T>> run<T>({
     required MutationAction<T> action,
     String? actionLabel,
@@ -86,6 +88,7 @@ class MutationRunner {
     }
   }
 
+  @useResult
   Future<MutationResult<void>> runVoid({
     required Future<void> Function() action,
     String? actionLabel,

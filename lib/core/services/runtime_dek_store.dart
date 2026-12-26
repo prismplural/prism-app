@@ -256,6 +256,7 @@ class DeviceBoundRuntimeDekStore {
       // Cleanup-style delete on the Linux wrapping-key slot. Failure here is
       // non-fatal — the slot is rewritten on the next wrap. Funnel through
       // [safeSecureDelete] so a PlatformException cannot escape the API.
+      // ignore: unused_result -- best-effort cleanup, see comment above.
       await safeSecureDelete(_linuxWrappingKeyStorageKey);
       return;
     }

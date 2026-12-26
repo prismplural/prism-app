@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as raw;
 
@@ -559,6 +560,7 @@ final primaryDatabaseKeyRepairProvider =
 /// [verifiedStartupKey] still opens the on-disk database. That lets a live
 /// session heal a missing/stale secure-storage slot before a later cold start,
 /// without risking a divergent key write.
+@useResult
 Future<PrimaryDatabaseKeyRepairOutcome>
 repairPrimaryDatabaseKeyFromVerifiedMemory(
   String? verifiedStartupKey, {

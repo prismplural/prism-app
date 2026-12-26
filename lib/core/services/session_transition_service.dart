@@ -32,6 +32,9 @@ class SessionTransitionService {
     required FrontingSessionRepository repo,
     bool endAllActive = false,
   }) async {
+    // TODO(use-result): a failed transaction completes normally here; should
+    // this throw or return the MutationResult? (No callers in lib/ today.)
+    // ignore: unused_result
     await _mutationRunner.runVoid(
       actionLabel: 'Transition fronter',
       action: () async {
@@ -72,6 +75,9 @@ class SessionTransitionService {
   /// Runs inside a single database transaction so that either all sessions
   /// are ended or none are (in case of a mid-operation failure).
   Future<void> endAllActiveSessions(FrontingSessionRepository repo) async {
+    // TODO(use-result): a failed transaction completes normally here; should
+    // this throw or return the MutationResult? (No callers in lib/ today.)
+    // ignore: unused_result
     await _mutationRunner.runVoid(
       actionLabel: 'End all active sessions',
       action: () async {

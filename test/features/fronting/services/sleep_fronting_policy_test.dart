@@ -250,7 +250,7 @@ void main() {
         startTime: bedtime,
         keepCurrentFronters: true,
       )).dataOrNull!.sessions.single;
-      await service.endSleep(sleep.id);
+      expect((await service.endSleep(sleep.id)).isSuccess, isTrue);
       expect(row(sleep.id).endTime, isNotNull);
       for (final id in ['alice', 'bob', 'host']) {
         expect(row('$id-front').endTime, isNull);

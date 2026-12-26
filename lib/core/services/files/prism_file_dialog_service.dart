@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 enum SaveFileStatus {
@@ -70,8 +71,10 @@ class PickedFileHandle {
 }
 
 abstract interface class PrismFileDialogService {
+  @useResult
   Future<SaveFileOutcome> saveExistingFile(ExistingFileSaveRequest request);
 
+  @useResult
   Future<SaveFileOutcome> saveBytes({
     required Uint8List bytes,
     required String suggestedName,
@@ -102,6 +105,7 @@ class PlatformPrismFileDialogService implements PrismFileDialogService {
   final MethodChannel _channel;
   var _operationActive = false;
 
+  @useResult
   @override
   Future<SaveFileOutcome> saveExistingFile(
     ExistingFileSaveRequest request,
@@ -136,6 +140,7 @@ class PlatformPrismFileDialogService implements PrismFileDialogService {
     }
   }
 
+  @useResult
   @override
   Future<SaveFileOutcome> saveBytes({
     required Uint8List bytes,
@@ -224,6 +229,7 @@ class PlatformPrismFileDialogService implements PrismFileDialogService {
     );
   }
 
+  @useResult
   Future<SaveFileOutcome> _saveExistingFileNative(
     ExistingFileSaveRequest request, {
     required String fileName,
@@ -248,6 +254,7 @@ class PlatformPrismFileDialogService implements PrismFileDialogService {
     }
   }
 
+  @useResult
   Future<SaveFileOutcome> _saveExistingFileDesktop(
     ExistingFileSaveRequest request, {
     required String fileName,
@@ -296,6 +303,7 @@ class PlatformPrismFileDialogService implements PrismFileDialogService {
     }
   }
 
+  @useResult
   SaveFileOutcome _outcomeFromNativeMap(Map<dynamic, dynamic>? response) {
     final statusName = response?['status'] as String?;
     final status = SaveFileStatus.values.firstWhere(

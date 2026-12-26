@@ -64,7 +64,7 @@ void main() {
         memberId: 'member-2',
         start: DateTime(2026, 3, 15, 8),
       );
-      await executor.execute([CreateSessionChange(draft)]);
+      expect((await executor.execute([CreateSessionChange(draft)])).isSuccess, isTrue);
       final sessions = await repository.getAllSessions();
       expect(sessions, hasLength(1));
 
@@ -156,7 +156,7 @@ void main() {
         start: DateTime(2026, 3, 15, 9),
         notes: 'original note',
       );
-      await executor.execute([CreateSessionChange(draft)]);
+      expect((await executor.execute([CreateSessionChange(draft)])).isSuccess, isTrue);
       final sessions = await repository.getAllSessions();
       final sessionId = sessions.first.id;
 
@@ -176,14 +176,14 @@ void main() {
         start: DateTime(2026, 3, 15, 9),
         end: DateTime(2026, 3, 15, 10),
       );
-      await executor.execute([CreateSessionChange(draft)]);
+      expect((await executor.execute([CreateSessionChange(draft)])).isSuccess, isTrue);
       final sessions = await repository.getAllSessions();
       final sessionId = sessions.first.id;
 
       const patch = FrontingSessionPatch(clearEnd: true);
-      await executor.execute([
+      expect((await executor.execute([
         UpdateSessionChange(sessionId: sessionId, patch: patch),
-      ]);
+      ])).isSuccess, isTrue);
 
       final updated = await repository.getSessionById(sessionId);
       expect(updated?.endTime, isNull);
@@ -321,7 +321,7 @@ void main() {
     test('sentinel ensure is idempotent: a second sentinel-referencing change '
         'does not duplicate the member', () async {
       // First create — sentinel must be created.
-      await executor.execute([
+      expect((await executor.execute([
         CreateSessionChange(
           FrontingSessionDraft(
             memberId: unknownSentinelMemberId,
@@ -329,9 +329,9 @@ void main() {
             end: DateTime(2026, 4, 27, 11),
           ),
         ),
-      ]);
+      ])).isSuccess, isTrue);
       // Second create — sentinel must still resolve to the same row.
-      await executor.execute([
+      expect((await executor.execute([
         CreateSessionChange(
           FrontingSessionDraft(
             memberId: unknownSentinelMemberId,
@@ -339,7 +339,7 @@ void main() {
             end: DateTime(2026, 4, 27, 13),
           ),
         ),
-      ]);
+      ])).isSuccess, isTrue);
 
       // Two sessions, one sentinel row.
       final sessions = await sessionRepo.getAllSessions();
@@ -647,7 +647,7 @@ void main() {
 
     test('presetId on a Create uses the supplied UUID', () async {
       const id = 'preset-uuid';
-      await executor.execute([
+      expect((await executor.execute([
         CreateSessionChange(
           FrontingSessionDraft(
             memberId: 'alice',
@@ -656,7 +656,7 @@ void main() {
             presetId: id,
           ),
         ),
-      ]);
+      ])).isSuccess, isTrue);
       final all = await sessionRepo.getAllSessions();
       expect(all.map((s) => s.id), contains(id));
     });

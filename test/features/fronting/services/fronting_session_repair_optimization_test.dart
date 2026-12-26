@@ -215,9 +215,9 @@ void main() {
       await seedCleanMembers(interval);
 
       var yields = 0;
-      await service.repairMemberSessionInvariants(
+      expect((await service.repairMemberSessionInvariants(
         betweenMembers: () async => yields++,
-      );
+      )).isSuccess, isTrue);
 
       expect(yields, 0);
     });
@@ -226,9 +226,9 @@ void main() {
       await seedCleanMembers(interval * 2 + 1);
 
       var yields = 0;
-      await service.repairMemberSessionInvariants(
+      expect((await service.repairMemberSessionInvariants(
         betweenMembers: () async => yields++,
-      );
+      )).isSuccess, isTrue);
 
       expect(yields, 2);
     });

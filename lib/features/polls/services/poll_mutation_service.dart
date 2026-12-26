@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:meta/meta.dart';
 import 'package:prism_plurality/core/database/app_database.dart';
 import 'package:prism_plurality/core/mutations/app_failure.dart';
 import 'package:prism_plurality/core/mutations/mutation_result.dart';
@@ -93,6 +94,7 @@ class PollMutationService {
         .map(_mapOptionsWithVotes);
   }
 
+  @useResult
   Future<MutationResult<domain.Poll>> createPoll({
     required String question,
     String? description,
@@ -144,6 +146,7 @@ class PollMutationService {
     );
   }
 
+  @useResult
   Future<MutationResult<void>> castVote(CastPollVoteCommand command) {
     return _runner.runVoid(
       actionLabel: 'Cast poll vote',
@@ -196,6 +199,7 @@ class PollMutationService {
     );
   }
 
+  @useResult
   Future<MutationResult<void>> removeVote(String voteId) {
     return _runner.runVoid(
       actionLabel: 'Remove poll vote',
@@ -203,6 +207,7 @@ class PollMutationService {
     );
   }
 
+  @useResult
   Future<MutationResult<void>> closePoll(String pollId) {
     return _runner.runVoid(
       actionLabel: 'Close poll',
@@ -210,6 +215,7 @@ class PollMutationService {
     );
   }
 
+  @useResult
   Future<MutationResult<void>> deletePoll(String pollId) {
     return _runner.runVoid(
       actionLabel: 'Delete poll',

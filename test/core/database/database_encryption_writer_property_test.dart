@@ -343,12 +343,14 @@ void main() {
       final candidate = _randomHex(rng);
       if (candidate == verified) continue;
       try {
+        // ignore: unused_result -- the call is expected to throw.
         await writeDatabaseKeyHex(candidate, verifiedStartupKey: verified);
         fail('should have thrown for divergent primary write at iter $i');
       } on StateError {
         // expected
       }
       try {
+        // ignore: unused_result -- the call is expected to throw.
         await writeSyncDatabaseKeyHex(
           candidate,
           verifiedStartupKey: verified,

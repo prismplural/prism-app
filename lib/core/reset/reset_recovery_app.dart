@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -762,6 +763,7 @@ class _ResetRecoveryScreenState extends State<ResetRecoveryScreen> {
 /// Default share handler. Writes the diagnostic JSON to a file in the temp
 /// dir and invokes the platform share sheet. If the share sheet fails in the
 /// recovery shell, falls back to copying the JSON payload to the clipboard.
+@useResult
 Future<DiagnosticReportShareResult> _shareDiagnosticDefault(
   String jsonPayload,
 ) async {
@@ -786,6 +788,7 @@ Future<DiagnosticReportShareResult> _shareDiagnosticDefault(
   return _copyDiagnosticToClipboard(jsonPayload);
 }
 
+@useResult
 Future<DiagnosticReportShareResult> _copyDiagnosticToClipboard(
   String jsonPayload,
 ) async {

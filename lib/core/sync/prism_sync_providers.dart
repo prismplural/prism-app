@@ -7,6 +7,7 @@ import 'dart:math' show min;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:meta/meta.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:path/path.dart' as p;
@@ -1847,6 +1848,7 @@ Future<void> _checkedDeleteKey(String key) async {
 }
 
 Future<void> _bestEffortDeleteKey(String key) async {
+  // ignore: unused_result -- best-effort by contract; use _checkedDeleteKey otherwise.
   await safeSecureDelete(key);
 }
 
@@ -2454,6 +2456,7 @@ Future<_UnwrapAttempt> _tryUnwrapForRestore({
 }
 
 @visibleForTesting
+@useResult
 Future<RuntimeDekRestoreOutcome> readCachedRuntimeDekForRestoreOutcomeCore({
   required String aad,
   required Future<String?> Function(String key) readKey,
@@ -2533,6 +2536,7 @@ Future<RuntimeDekRestoreOutcome> readCachedRuntimeDekForRestoreOutcomeCore({
     );
   }
 
+  @useResult
   RuntimeDekRestoreOutcome outcomeForFailure(RuntimeDekUnwrapFailure failure) {
     return switch (failure.classification) {
       RuntimeDekUnwrapClassification.transient =>
@@ -2544,6 +2548,7 @@ Future<RuntimeDekRestoreOutcome> readCachedRuntimeDekForRestoreOutcomeCore({
     };
   }
 
+  @useResult
   RuntimeDekRestoreOutcome fallbackOutcome({
     RuntimeDekUnwrapFailure? preservedFailure,
     RuntimeDekUnwrapFailure? terminalFailure,
@@ -2756,6 +2761,7 @@ Duration runtimeDekRestoreRetryDelay(RuntimeDekUnwrapFailure? failure) {
 }
 
 @visibleForTesting
+@useResult
 Future<RuntimeDekRestoreOutcome> retryRuntimeDekRestoreCore({
   required Future<RuntimeDekRestoreOutcome> Function() readOnce,
   Future<void> Function(Duration duration)? delay,
@@ -2803,6 +2809,7 @@ Future<bool> _isAndroidDeviceLockedForRuntimeDekUnwrap() async {
   }
 }
 
+@useResult
 Future<RuntimeDekRestoreOutcome> _readCachedRuntimeDekForRestoreOutcome({
   required String aad,
   bool Function()? shouldAbort,

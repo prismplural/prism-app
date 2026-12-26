@@ -1979,9 +1979,9 @@ void main() {
           );
           await repository.createSession(sleep);
           await repository.deleteSession(sleep.id);
-          await service.restoreSleepSessions(
+          expect((await service.restoreSleepSessions(
             await service.recoverableDeletedSleepSessions(),
-          );
+          )).isSuccess, isTrue);
 
           // User intentionally deletes the recovered copy. Now BOTH the origin
           // tombstone (sleep-y) and its recovery-row tombstone (R1) are present.

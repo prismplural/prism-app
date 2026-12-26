@@ -94,14 +94,16 @@ class _ImageViewerState extends ConsumerState<ImageViewer> {
 
     try {
       final extension = _imageFileExtensionFor(widget.imageBytes);
-      await ref
-          .read(prismFileDialogServiceProvider)
-          .saveBytes(
-            bytes: widget.imageBytes,
-            suggestedName: 'prism-image.$extension',
-            allowedExtensions: [extension],
-            mimeType: 'image/$extension',
-          );
+      // TODO(use-result): a failed save is silent here; should it toast like
+      // share_template_sheet does (needs new l10n strings)?
+      final fileDialogs = ref.read(prismFileDialogServiceProvider);
+      // ignore: unused_result
+      await fileDialogs.saveBytes(
+        bytes: widget.imageBytes,
+        suggestedName: 'prism-image.$extension',
+        allowedExtensions: [extension],
+        mimeType: 'image/$extension',
+      );
     } catch (_) {
       // Saving may fail on some platforms; silently ignore.
     } finally {

@@ -1094,6 +1094,7 @@ void main() {
       );
 
       final ctrl = container.read(pkMappingControllerProvider.notifier);
+      // ignore: unused_result -- asserted through controller state below.
       await ctrl.applyFronterResolution(
         chosenLocalMemberIds: {}, // empty — user chose "Leave no one fronting"
         direction: PkSyncDirection.bidirectional,
@@ -1163,6 +1164,7 @@ void main() {
       );
 
       final ctrl = container.read(pkMappingControllerProvider.notifier);
+      // ignore: unused_result -- asserted through controller state below.
       await ctrl.applyFronterResolution(
         chosenLocalMemberIds: {'l1'}, // chose Alice locally
         direction: PkSyncDirection.pullOnly,
@@ -1374,6 +1376,7 @@ void main() {
       );
 
       final ctrl = container.read(pkMappingControllerProvider.notifier);
+      // ignore: unused_result -- asserted through controller state below.
       await ctrl.applyFronterResolution(
         chosenLocalMemberIds: {'l1'},
         direction: PkSyncDirection.bidirectional,
@@ -1775,6 +1778,7 @@ void main() {
       );
 
       final res = outcome as PkMappingApplyOutcomeNeedsFronterResolution;
+      // ignore: unused_result -- asserted through controller state below.
       await ctrl.applyFronterResolution(
         chosenLocalMemberIds: {'l1'}, // keep Alice
         direction: res.direction,

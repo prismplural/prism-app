@@ -41,6 +41,7 @@ void main() {
     await wipeSyncKeychainNamespace(
       readAll: () async => all.entries,
       deleteKey: (key) async {
+        // ignore: unused_result -- test fixture setup/cleanup, best-effort.
         await safeSecureDelete(key);
       },
     );
@@ -150,6 +151,7 @@ void main() {
         } finally {
           oldPartialHandle.dispose();
         }
+        // ignore: unused_result -- test fixture setup/cleanup, best-effort.
         await safeSecureWrite(wrappedDekKey, originalWrapped);
 
         // The fixed path defers until a complete seed is available.
@@ -215,6 +217,7 @@ void main() {
         );
         expect(await ffi.isUnlocked(handle: handle), isTrue);
 
+        // ignore: unused_result -- test fixture setup/cleanup, best-effort.
         await safeSecureDelete(wrappedDekKey);
         final missingRead = await safeSecureRead(wrappedDekKey);
         expect(missingRead.ok, isTrue);
@@ -225,6 +228,7 @@ void main() {
         );
 
         // A read failure is not evidence that the wrapper is missing.
+        // ignore: unused_result -- test fixture setup/cleanup, best-effort.
         await safeSecureWrite(wrappedDekKey, originalWrapped);
         SecureStorageFaultInjector.enableForTesting();
         SecureStorageFaultInjector.queueNext(
@@ -245,6 +249,7 @@ void main() {
         );
         SecureStorageFaultInjector.disableForTesting();
 
+        // ignore: unused_result -- test fixture setup/cleanup, best-effort.
         await safeSecureDelete(wrappedDekKey);
 
         container = ProviderContainer(

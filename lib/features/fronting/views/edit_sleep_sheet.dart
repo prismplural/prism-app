@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_plurality/shared/extensions/app_localizations_extension.dart';
 
 import 'package:prism_plurality/core/mutations/field_patch.dart';
+import 'package:prism_plurality/core/mutations/mutation_result.dart';
 import 'package:prism_plurality/domain/models/models.dart';
 import 'package:prism_plurality/features/fronting/models/update_fronting_session_patch.dart';
 import 'package:prism_plurality/features/fronting/providers/fronting_providers.dart';
@@ -120,10 +121,18 @@ class _EditSleepSheetState extends ConsumerState<EditSleepSheet> {
 
     try {
       if (!patch.isEmpty) {
-        await mutationService.updateSession(widget.session.id, patch);
+        final result = await mutationService.updateSession(
+          widget.session.id,
+          patch,
+        );
+        if (result case MutationFailure(:final failure)) throw failure;
       }
       if (_quality != (widget.session.quality ?? SleepQuality.unknown)) {
-        await mutationService.updateSleepQuality(widget.session.id, _quality);
+        final result = await mutationService.updateSleepQuality(
+          widget.session.id,
+          _quality,
+        );
+        if (result case MutationFailure(:final failure)) throw failure;
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {

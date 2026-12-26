@@ -1,3 +1,7 @@
+// These tests assert on controller state after apply(); the returned outcome
+// is covered by pk_mapping_controller_outcome_test.dart.
+// ignore_for_file: unused_result
+
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;

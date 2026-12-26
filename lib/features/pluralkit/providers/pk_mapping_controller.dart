@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:meta/meta.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:prism_plurality/core/database/daos/pk_mapping_state_dao.dart';
 import 'package:prism_plurality/core/database/database_provider.dart';
 import 'package:prism_plurality/core/database/database_providers.dart';
+import 'package:prism_plurality/core/mutations/mutation_result.dart';
 import 'package:prism_plurality/core/services/fronting_reminder_reanchor.dart';
 import 'package:prism_plurality/domain/models/member.dart' as domain;
 import 'package:prism_plurality/features/fronting/migration/providers/fronting_migration_providers.dart';
@@ -532,6 +534,7 @@ class PkMappingController extends AsyncNotifier<PkMappingState> {
   /// The return value is `null` on early exits (not connected, already
   /// applying, ref unmounted before completion, unhandled exception). The
   /// caller should treat `null` as "stay on screen and show state.error".
+  @useResult
   Future<PkMappingApplyOutcome?> apply({
     String? importingHistoryStatus,
     String? pushingHistoryStatus,
@@ -948,6 +951,7 @@ class PkMappingController extends AsyncNotifier<PkMappingState> {
   /// Returns [PkMappingApplyOutcomeApplied] when the deferred resolution and
   /// bootstrap complete. Returns `null` for early exits or unhandled failures;
   /// when still mounted, failures are also stored in [PkMappingState.error].
+  @useResult
   Future<PkMappingApplyOutcome?> applyFronterResolution({
     required Set<String> chosenLocalMemberIds,
     required PkSyncDirection direction,
@@ -1047,7 +1051,13 @@ class PkMappingController extends AsyncNotifier<PkMappingState> {
             .toSet();
         final toStart = chosenLocalMemberIds.difference(currentlyFronting);
         if (toStart.isNotEmpty) {
-          await mutationService.startFronting(toStart.toList(), startTime: now);
+          final started = await mutationService.startFronting(
+            toStart.toList(),
+            startTime: now,
+          );
+          // Throw so the surrounding transaction rolls back the ends above
+          // and the catch below surfaces the error instead of acknowledging.
+          if (started case MutationFailure(:final failure)) throw failure;
           startedNewFronts = true;
         }
       });

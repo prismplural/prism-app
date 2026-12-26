@@ -680,6 +680,7 @@ class SyncSetupNotifier extends Notifier<SyncSetupState> {
         if (snapshot.containsKey(key)) continue;
         // Best-effort delete — failures from the classified wrapper are
         // returned as a result; the rollback path swallows them.
+        // ignore: unused_result -- best-effort rollback, see comment above.
         await safeSecureDelete(key);
       }
     } catch (_) {
@@ -692,6 +693,7 @@ class SyncSetupNotifier extends Notifier<SyncSetupState> {
       // intentionally ignore. Mid-rollback failure leaves the keychain
       // straddling pre/post-setup state; the snapshot caller treats that
       // as still-recoverable on the next attempt.
+      // ignore: unused_result -- best-effort rollback, see comment above.
       await safeSecureWrite(entry.key, entry.value);
     }
   }

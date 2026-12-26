@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:meta/meta.dart';
 import 'package:synchronized/synchronized.dart';
 
 /// Centralized FlutterSecureStorage instance with correct platform options.
@@ -367,6 +368,7 @@ class SecureDeleteResult {
 ///
 /// When [storage] is omitted the canonical [secureStorage] singleton is used;
 /// injection exists for testing.
+@useResult
 Future<SecureReadResult> safeSecureRead(
   String key, {
   FlutterSecureStorage storage = secureStorage,
@@ -428,6 +430,7 @@ Future<bool> isLinuxKeyringUnavailable({
 
 /// Read every entry from secure storage, classifying any [PlatformException]
 /// into a [SecureReadAllResult].
+@useResult
 Future<SecureReadAllResult> safeSecureReadAll({
   FlutterSecureStorage storage = secureStorage,
 }) async {
@@ -469,6 +472,7 @@ Future<SecureReadAllResult> safeSecureReadAll({
 ///
 /// The returned [SecureReadAllResult.failure] reflects the original `readAll`
 /// failure; `entries` may contain whatever individual keys did succeed.
+@useResult
 Future<SecureReadAllResult> safeSecureReadAllWithSlotProbe(
   List<String> knownKeys, {
   FlutterSecureStorage storage = secureStorage,
@@ -495,6 +499,7 @@ Future<SecureReadAllResult> safeSecureReadAllWithSlotProbe(
 
 /// Write [value] under [key], classifying any [PlatformException] into a
 /// [SecureWriteResult].
+@useResult
 Future<SecureWriteResult> safeSecureWrite(
   String key,
   String value, {
@@ -532,6 +537,7 @@ Future<SecureWriteResult> safeSecureWrite(
 /// This is used for DB encryption keys, where a write that only reaches
 /// Android's in-memory `SharedPreferences` cache can create an unrecoverable
 /// orphaned encrypted database if the process dies before the XML flush.
+@useResult
 Future<SecureWriteResult> safeSecureWriteVerified(
   String key,
   String value, {
@@ -583,6 +589,7 @@ Future<SecureWriteResult> safeSecureWriteVerified(
   return const SecureWriteResult();
 }
 
+@useResult
 Future<SecureWriteResult?> _commitAndroidSecureStoragePrefs() async {
   if (kIsWeb || !Platform.isAndroid) return null;
   try {
@@ -632,6 +639,7 @@ Future<Map<String, dynamic>?> collectNativeSecureStorageDiagnostics() async {
 
 /// Delete [key] from secure storage, classifying any [PlatformException] into
 /// a [SecureDeleteResult].
+@useResult
 Future<SecureDeleteResult> safeSecureDelete(
   String key, {
   FlutterSecureStorage storage = secureStorage,
@@ -658,6 +666,7 @@ Future<SecureDeleteResult> safeSecureDelete(
 
 /// Delete every entry from secure storage, classifying any [PlatformException]
 /// into a [SecureDeleteResult].
+@useResult
 Future<SecureDeleteResult> safeSecureDeleteAll({
   FlutterSecureStorage storage = secureStorage,
 }) async {
@@ -774,6 +783,7 @@ bool _isMacDataProtectionKeychainParamText(
       message.contains('parameters passed to a function were not valid');
 }
 
+@useResult
 Future<SecureDeleteResult> _deleteMacLegacyKeyIfPresent(String key) async {
   try {
     final existing = await runLockedSecureStorageOp(
@@ -791,6 +801,7 @@ Future<SecureDeleteResult> _deleteMacLegacyKeyIfPresent(String key) async {
   }
 }
 
+@useResult
 Future<SecureDeleteResult> _deleteAllMacLegacyKeychainEntries() async {
   try {
     await runLockedSecureStorageOp(() => _macLegacySecureStorage.deleteAll());
@@ -847,6 +858,7 @@ Future<void> migrateRelayUrl() async {
 
   if (decoded == oldUrl) {
     // Write failure is non-fatal — the migration will be retried next boot.
+    // ignore: unused_result -- retried next boot, see comment above.
     await safeSecureWrite(key, base64Encode(utf8.encode(newUrl)));
   }
 }

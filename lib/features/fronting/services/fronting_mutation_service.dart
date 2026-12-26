@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 import 'package:prism_plurality/core/constants/fronting_namespaces.dart';
 import 'package:prism_plurality/features/fronting/utils/session_time_bounds.dart';
 import 'package:prism_plurality/core/mutations/app_failure.dart';
@@ -175,6 +175,7 @@ class FrontingMutationService {
   /// (self-overlap hard-block: a member can't front twice concurrently).
   ///
   /// Returns the newly created sessions.
+  @useResult
   Future<MutationResult<FrontingMutationResult>> startFronting(
     List<String> memberIds, {
     DateTime? startTime,
@@ -236,6 +237,7 @@ class FrontingMutationService {
   /// Same-member rows that overlap or touch the inserted range are collapsed
   /// into one continuous session. Cross-member overlap is intentionally left
   /// untouched.
+  @useResult
   Future<MutationResult<FrontingMutationResult>> logHistoricalFronting(
     List<String> memberIds, {
     required DateTime startTime,
@@ -289,6 +291,7 @@ class FrontingMutationService {
   ///
   /// Returns the newly created sessions plus the previous member ids whose
   /// sessions were ended (for invalidation hooks).
+  @useResult
   Future<MutationResult<FrontingMutationResult>> replaceFronting(
     List<String> memberIds, {
     DateTime? now,
@@ -394,6 +397,7 @@ class FrontingMutationService {
   /// Ends active fronting sessions for each member in [memberIds].
   ///
   /// No-op for members that don't have an active (non-sleep) session.
+  @useResult
   Future<MutationResult<void>> endFronting(
     List<String> memberIds, {
     DateTime? endTime,
@@ -421,6 +425,7 @@ class FrontingMutationService {
   ///
   /// Equivalent to [startFronting]([memberId]). Kept as a named entry point
   /// for call sites that conceptually add one person to an ongoing front.
+  @useResult
   Future<MutationResult<FrontingMutationResult>> addCoFronter(
     String memberId, {
     DateTime? startTime,
@@ -438,6 +443,7 @@ class FrontingMutationService {
   /// Sugar: ends the fronting session for a single member.
   ///
   /// Equivalent to [endFronting]([memberId]).
+  @useResult
   Future<MutationResult<void>> removeCoFronter(
     String memberId, {
     DateTime? endTime,
@@ -465,6 +471,7 @@ class FrontingMutationService {
     return result;
   }
 
+  @useResult
   Future<MutationResult<FrontingMutationResult>> startSleep({
     String? notes,
     DateTime? startTime,
@@ -517,6 +524,7 @@ class FrontingMutationService {
     );
   }
 
+  @useResult
   Future<MutationResult<void>> endSleep(String id) {
     return _mutationRunner.run<void>(
       actionLabel: 'End sleep session',
@@ -535,6 +543,7 @@ class FrontingMutationService {
   ///
   /// All writes run in a single transaction to prevent partial state
   /// (e.g. sleep ended but fronting failed to start).
+  @useResult
   Future<MutationResult<FrontingMutationResult?>> wakeUp(
     String sleepSessionId, {
     SleepQuality? quality,
@@ -624,6 +633,7 @@ class FrontingMutationService {
     );
   }
 
+  @useResult
   Future<MutationResult<FrontingSession>> updateSleepQuality(
     String id,
     SleepQuality quality,
@@ -639,6 +649,7 @@ class FrontingMutationService {
     );
   }
 
+  @useResult
   Future<MutationResult<void>> deleteSleep(String id) {
     return _mutationRunner.run<void>(
       actionLabel: 'Delete sleep session',
@@ -675,6 +686,7 @@ class FrontingMutationService {
   /// deterministic recovery id, carrying the original start/end/quality/notes.
   /// Returns the number of rows actually created. The caller passes the set in
   /// scope (e.g. [recoverableDeletedSleepSessions] minus intentional deletes).
+  @useResult
   Future<MutationResult<int>> restoreSleepSessions(
     List<FrontingSession> tombstones,
   ) {
@@ -723,6 +735,7 @@ class FrontingMutationService {
     return recoverable;
   }
 
+  @useResult
   Future<MutationResult<FrontingSession>> logHistoricalSleep({
     required DateTime startTime,
     required DateTime endTime,
@@ -752,6 +765,7 @@ class FrontingMutationService {
   // Edit / update
   // ---------------------------------------------------------------------------
 
+  @useResult
   Future<MutationResult<FrontingSession>> updateSession(
     String sessionId,
     UpdateFrontingSessionPatch patch,
@@ -768,6 +782,7 @@ class FrontingMutationService {
     );
   }
 
+  @useResult
   Future<MutationResult<FrontingSession>> applyEdit({
     required String sessionId,
     required UpdateFrontingSessionPatch patch,
@@ -787,6 +802,7 @@ class FrontingMutationService {
     );
   }
 
+  @useResult
   Future<MutationResult<FrontingSession>> saveValidatedEdit({
     required String sessionId,
     required UpdateFrontingSessionPatch patch,
@@ -828,6 +844,7 @@ class FrontingMutationService {
   // Delete
   // ---------------------------------------------------------------------------
 
+  @useResult
   Future<MutationResult<String?>> deleteSession(
     DeleteOption option,
     DeleteContext context,
@@ -838,6 +855,7 @@ class FrontingMutationService {
     );
   }
 
+  @useResult
   Future<MutationResult<String?>> executeDeleteOption({
     required String sessionId,
     required DeleteOption option,
@@ -864,6 +882,7 @@ class FrontingMutationService {
   /// that concurrent splits on two paired devices converge on the same id.
   ///
   /// The PK link is cleared on the new row (splitting breaks PK provenance).
+  @useResult
   Future<MutationResult<FrontingSession>> splitSession(
     String sessionId,
     DateTime splitTime,
@@ -1129,6 +1148,7 @@ class FrontingMutationService {
   /// device with a very long history cannot starve startup streaming while the
   /// repair runs. [betweenMembers] replaces that yield, which lets tests assert
   /// cooperation deterministically instead of timing it.
+  @useResult
   Future<MutationResult<FrontingRepairSummary>> repairMemberSessionInvariants({
     Future<void> Function()? betweenMembers,
   }) {

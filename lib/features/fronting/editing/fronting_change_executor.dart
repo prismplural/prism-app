@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart';
 import 'package:uuid/uuid.dart';
 import 'package:prism_plurality/core/constants/fronting_namespaces.dart';
 import 'package:prism_plurality/core/mutations/mutation_runner.dart';
@@ -37,6 +38,7 @@ class FrontingChangeExecutor {
   ///
   /// Returns a [MutationResult<void>] — success if all changes applied, failure
   /// if any step threw (including session-not-found for updates).
+  @useResult
   Future<MutationResult<void>> execute(
     List<FrontingSessionChange> changes,
   ) async {

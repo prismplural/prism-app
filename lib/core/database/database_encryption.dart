@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:meta/meta.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/sqlite3.dart' as raw;
 
@@ -42,7 +43,10 @@ const prismSqliteBusyTimeoutMs = 5000;
 // the slot is either re-written on the next boot's repair path or remains
 // stale until then. We funnel everything through [safeSecureDelete] so a
 // platform exception cannot escape and crash the call site.
-Future<SecureDeleteResult> _safeDelete(String key) => safeSecureDelete(key);
+Future<void> _safeDelete(String key) async {
+  // ignore: unused_result -- best-effort cleanup by contract, see comment above.
+  await safeSecureDelete(key);
+}
 
 // ---------------------------------------------------------------------------
 // Keychain repair state (Prism 0.9.2 secure storage remediation §3)
@@ -421,6 +425,7 @@ Future<String?> readStagingSyncDatabaseKeyHex() async {
 ///
 /// Returns the underlying [SecureWriteResult] so callers can decide how to
 /// surface platform-level write failures.
+@useResult
 Future<SecureWriteResult> writeDatabaseKeyHex(
   String hex, {
   String? verifiedStartupKey,
@@ -436,6 +441,7 @@ Future<SecureWriteResult> writeDatabaseKeyHex(
 /// Write [hex] into the primary sync DB key slot, gated by the keychain
 /// repair-pending flag. Behaves identically to [writeDatabaseKeyHex] for the
 /// sync DB slot.
+@useResult
 Future<SecureWriteResult> writeSyncDatabaseKeyHex(
   String hex, {
   String? verifiedStartupKey,
@@ -451,6 +457,7 @@ Future<SecureWriteResult> writeSyncDatabaseKeyHex(
 /// Write [hex] into the staging Drift DB key slot. Refused entirely while
 /// keychain repair is pending — we don't trust the keystore enough to rotate
 /// keys when the user's primary slot is suspect.
+@useResult
 Future<SecureWriteResult> writeStagingDatabaseKeyHex(String hex) async {
   await _guardStagingWrite('primary DB staging key');
   return safeSecureWriteVerified('${kDatabaseKeyStorageKey}_staging', hex);
@@ -458,6 +465,7 @@ Future<SecureWriteResult> writeStagingDatabaseKeyHex(String hex) async {
 
 /// Write [hex] into the staging sync DB key slot. See
 /// [writeStagingDatabaseKeyHex].
+@useResult
 Future<SecureWriteResult> writeStagingSyncDatabaseKeyHex(String hex) async {
   await _guardStagingWrite('sync DB staging key');
   return safeSecureWriteVerified('${kSyncDatabaseKeyStorageKey}_staging', hex);
