@@ -14,8 +14,20 @@ extension AppLocalizationsX on BuildContext {
   /// language locale. This correctly handles mixed configurations where the
   /// user has English UI but a non-English region (different date order,
   /// decimal separator, currency symbol, etc.).
-  String get dateLocale =>
-      WidgetsBinding.instance.platformDispatcher.locale.toString();
+  ///
+  /// Falls back to the app's language when intl has no data for the platform
+  /// locale, such as "C" on a Linux system with no language set.
+  String get dateLocale {
+    final platform = WidgetsBinding.instance.platformDispatcher.locale
+        .toString();
+    final supported = Intl.verifiedLocale(
+      platform,
+      DateFormat.localeExists,
+      onFailure: (_) => null,
+    );
+    if (supported != null) return platform;
+    return Localizations.maybeLocaleOf(this)?.toString() ?? 'en_US';
+  }
 
   /// Resolved 12/24-hour preference. Prefers MediaQuery (subscribes to changes)
   /// and falls back to the platform dispatcher when MediaQuery is unavailable
