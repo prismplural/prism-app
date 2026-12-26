@@ -10,6 +10,7 @@ import 'package:prism_plurality/domain/models/member.dart' as domain;
 import 'package:prism_plurality/features/fronting/migration/providers/fronting_migration_providers.dart';
 import 'package:prism_plurality/features/fronting/providers/fronting_providers.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_models.dart';
+import 'package:prism_plurality/features/pluralkit/models/pk_profile_baselines.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_sync_config.dart';
 import 'package:prism_plurality/features/pluralkit/providers/pk_unmapped_fronters_notice_provider.dart';
 import 'package:prism_plurality/features/pluralkit/providers/pluralkit_providers.dart';
@@ -280,6 +281,34 @@ class PkMappingController extends AsyncNotifier<PkMappingState> {
     // exists in the connected system.
     final fetchedPkUuids = {for (final pk in pkMembers) pk.uuid};
     final fetchedPkIds = {for (final pk in pkMembers) pk.id};
+
+    // Members already linked by another device never appear on this screen, so
+    // note here which of their fields differ; the bookkeeping is per device and
+    // a two-way sync would otherwise publish text kept separate over there.
+    // Once this device has synced, a difference is more likely an edit still
+    // waiting to sync, so it must not be frozen. Disconnecting clears the sync
+    // dates, but every connect and disconnect bumps linkEpoch, so only a first
+    // connection has it at 1 or below.
+    final syncDao = ref.read(pluralKitSyncDaoProvider);
+    final syncState = await syncDao.getSyncState();
+    final neverSynced =
+        syncState.linkEpoch <= 1 &&
+        syncState.lastSyncDate == null &&
+        syncState.lastManualSyncDate == null;
+    final baselines = PkProfileBaselines.parse(syncState.fieldSyncConfig);
+    for (final pk in pkMembers) {
+      for (final m in allLocals) {
+        if (memberMatchesPkMember(m, pk)) {
+          baselines.recordLink(
+            m,
+            pk,
+            onlyIfAbsent: true,
+            keepDifferences: neverSynced,
+          );
+        }
+      }
+    }
+    await syncDao.saveProfileBaselines(baselines);
 
     // A local "already maps" a PK member only when its PK fields RESOLVE
     // against the current fetch. Stale PK fields inherited from a prior
@@ -584,6 +613,7 @@ class PkMappingController extends AsyncNotifier<PkMappingState> {
         pushService: const PkPushService(),
         client: client,
         bus: bus,
+        syncDao: db.pluralKitSyncDao,
         connectedSystemId: connectedSystemId,
       );
 

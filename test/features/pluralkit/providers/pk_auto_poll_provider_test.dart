@@ -283,6 +283,58 @@ void main() {
       expect(fake.pollCount, 0);
     });
 
+    test('cold start: polls as soon as the PK state finishes loading', () {
+      fakeAsync((async) {
+        final fake = _FakePkSyncService();
+        final c = _container(fake);
+        addTearDown(c.dispose);
+        // The app shell watches the poller, which keeps its listeners active.
+        c.listen(pkAutoPollProvider, (_, _) {});
+
+        // The shell foregrounds the poller on the first frame, before the
+        // settings and connection state have loaded.
+        c.read(pkAutoPollProvider.notifier).markForegrounded(true);
+        async.elapse(const Duration(milliseconds: 10));
+        expect(fake.pollCount, 0);
+
+        c
+            .read(_fakePkSyncProvider.notifier)
+            .set(
+              const PluralKitSyncState(
+                isConnected: true,
+                directionConfirmed: true,
+                mappingAcknowledged: true,
+              ),
+            );
+        async.elapse(const Duration(seconds: 1));
+        expect(fake.pollCount, 1);
+      });
+    });
+
+    test('cold start: stays idle when auto-sync is turned off', () {
+      SharedPreferences.setMockInitialValues({'pk_auto_poll_enabled': false});
+      fakeAsync((async) {
+        final fake = _FakePkSyncService();
+        final c = _container(fake);
+        addTearDown(c.dispose);
+        // The app shell watches the poller, which keeps its listeners active.
+        c.listen(pkAutoPollProvider, (_, _) {});
+        c.read(pkAutoPollProvider.notifier).markForegrounded(true);
+        async.elapse(const Duration(milliseconds: 10));
+        c
+            .read(_fakePkSyncProvider.notifier)
+            .set(
+              const PluralKitSyncState(
+                isConnected: true,
+                directionConfirmed: true,
+                mappingAcknowledged: true,
+              ),
+            );
+        async.elapse(const Duration(minutes: 5));
+        expect(fake.pollCount, 0);
+      });
+    });
+
     test('noteLocalPush suppresses the immediate catch-up tick', () async {
       final fake = _FakePkSyncService();
       final c = _container(fake);

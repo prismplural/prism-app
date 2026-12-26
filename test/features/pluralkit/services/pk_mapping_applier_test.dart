@@ -16,6 +16,7 @@ import 'package:prism_plurality/data/repositories/drift_member_repository.dart';
 import 'package:prism_plurality/domain/models/member.dart' as domain;
 import 'package:prism_plurality/domain/repositories/member_repository.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_models.dart';
+import 'package:prism_plurality/features/pluralkit/models/pk_profile_baselines.dart';
 import 'package:prism_plurality/features/pluralkit/services/pk_mapping_applier.dart';
 import 'package:prism_plurality/features/pluralkit/services/pk_push_service.dart';
 import 'package:prism_plurality/features/pluralkit/services/pk_sync_event.dart';
@@ -373,6 +374,39 @@ void main() {
 
     final state = await dao.getById('link:u-1:l1');
     expect(state!.status, 'applied');
+  });
+
+  test('link keeps differing Prism text and records it as kept', () async {
+    final repo = FakeMemberRepo([
+      _local(id: 'l1', name: 'Alice').copyWith(bio: 'Written in Prism'),
+    ]);
+    final applier = PkMappingApplier(
+      members: repo,
+      state: dao,
+      pushService: const PkPushService(),
+      client: FakePluralKitClient(),
+      bus: PkSyncEventBus(),
+      syncDao: db.pluralKitSyncDao,
+    );
+
+    await applier.apply([
+      const PkLinkDecision(
+        localMemberId: 'l1',
+        pkMember: PKMember(
+          id: 'abcde',
+          uuid: 'u-1',
+          name: 'Alice',
+          description: 'Written in PluralKit',
+        ),
+      ),
+    ]);
+
+    expect((await repo.getMemberById('l1'))!.bio, 'Written in Prism');
+    final baselines = PkProfileBaselines.parse(
+      (await db.pluralKitSyncDao.getSyncState()).fieldSyncConfig,
+    );
+    expect(baselines.isKept('l1', PkBaselineField.description), isTrue);
+    expect(baselines.isKept('l1', PkBaselineField.pronouns), isFalse);
   });
 
   test('link is idempotent — re-applying returns alreadyApplied', () async {

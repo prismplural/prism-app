@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +19,7 @@ import 'package:prism_plurality/domain/repositories/member_repository.dart';
 import 'package:prism_plurality/features/fronting/migration/providers/fronting_migration_providers.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_live_fronters_notice.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_models.dart';
+import 'package:prism_plurality/features/pluralkit/models/pk_profile_baselines.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_sync_config.dart';
 import 'package:prism_plurality/features/pluralkit/providers/pk_mapping_controller.dart';
 import 'package:prism_plurality/features/pluralkit/providers/pk_unmapped_fronters_notice_provider.dart';
@@ -419,6 +421,50 @@ void main() {
       expect(state.decisionsByPkUuid['pk-dana'], isA<PkImportDecision>());
     },
   );
+
+  for (final history in ['new', 'synced', 'reconnected']) {
+    test('build: text that differs on an already linked member is kept separate '
+        'only before the first sync ($history)', () async {
+      if (history == 'reconnected') {
+        // Clears the sync dates.
+        await syncService.clearToken();
+        await syncService.setToken('fake');
+      } else if (history == 'synced') {
+        await db.pluralKitSyncDao.upsertSyncState(
+          PluralKitSyncStateCompanion(
+            id: const Value('pk_config'),
+            lastSyncDate: Value(DateTime(2026)),
+          ),
+        );
+      }
+      final pk = (await container.read(
+        pkMappingControllerProvider.future,
+      )).pkMembers.first;
+      container.dispose();
+      repo = _FakeMemberRepo([
+        _local('linked', pk.name).copyWith(
+          pluralkitUuid: pk.uuid,
+          pluralkitId: pk.id,
+          bio: 'Private Prism bio',
+        ),
+      ]);
+      container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          memberRepositoryProvider.overrideWithValue(repo),
+          pluralKitSyncServiceProvider.overrideWithValue(syncService),
+        ],
+      );
+
+      final state = await container.read(pkMappingControllerProvider.future);
+
+      expect(state.pkMembers.map((m) => m.uuid), isNot(contains(pk.uuid)));
+      final baselines = PkProfileBaselines.parse(
+        (await db.pluralKitSyncDao.getSyncState()).fieldSyncConfig,
+      );
+      expect(baselines.isKept('linked', PkBaselineField.description), history == 'new');
+    });
+  }
 
   test(
     'build: excludes PK members whose identity is held by a deleted local row',

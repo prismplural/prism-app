@@ -432,6 +432,7 @@ class _ManagementBody extends ConsumerWidget {
         pushService: const PkPushService(),
         client: client,
         bus: bus,
+        syncDao: db.pluralKitSyncDao,
       );
       final resolution = PkResolutionSnapshot(
         fetchedPkUuids: state.fetchedPkUuids,

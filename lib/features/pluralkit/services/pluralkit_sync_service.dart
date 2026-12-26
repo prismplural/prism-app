@@ -24,6 +24,7 @@ import 'package:prism_plurality/domain/repositories/system_settings_repository.d
 import 'package:prism_plurality/features/pluralkit/models/pk_import_source.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_live_fronters_notice.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_models.dart';
+import 'package:prism_plurality/features/pluralkit/models/pk_profile_baselines.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_sync_config.dart';
 import 'package:prism_plurality/features/pluralkit/services/pk_bidirectional_service.dart';
 import 'package:prism_plurality/features/pluralkit/services/pk_avatar_cache_service.dart';
@@ -2099,6 +2100,7 @@ class PluralKitSyncService {
         // Load per-member field configs
         final row = await _syncDao.getSyncState();
         final fieldConfigs = parseFieldSyncConfig(row.fieldSyncConfig);
+        final baselines = PkProfileBaselines.parse(row.fieldSyncConfig);
 
         final allMembers = await _memberRepository.getAllMembers();
 
@@ -2114,6 +2116,7 @@ class PluralKitSyncService {
         // silently never appeared until a manual full import. Create the unseen
         // ones up front through the full importer, so the bidirectional pass
         // below (which still reads the pre-create snapshot) treats them as pulled.
+        var localMembers = allMembers;
         if (direction.pullEnabled) {
           final linkedUuids = <String>{
             for (final m in allMembers)
@@ -2138,21 +2141,36 @@ class PluralKitSyncService {
             // this device adopts the SAME shared local the file-import path (I1)
             // adopts, instead of minting a random id that diverges cross-device.
             await _importMembers(client, unseen, matchUnlinkedByName: true);
+            // Drop snapshot rows that import just linked; they still look
+            // unlinked here and would be created on PluralKit a second time.
+            final linkedNow = {
+              for (final m in await _memberRepository.getAllMembers())
+                if (hasPluralKitLink(m)) m.id,
+            };
+            localMembers = [
+              for (final m in allMembers)
+                if (hasPluralKitLink(m) || !linkedNow.contains(m.id)) m,
+            ];
           }
         }
 
         final biService = PkBidirectionalService(
           bannerCacheService: _bannerCacheService,
         );
-        summary = await biService.syncMembers(
-          localMembers: allMembers,
-          pkMembers: pkMembers,
-          fieldConfigs: fieldConfigs,
-          direction: direction,
-          lastSyncDate: _state.lastSyncDate,
-          memberRepository: _memberRepository,
-          client: client,
-        );
+        try {
+          summary = await biService.syncMembers(
+            localMembers: localMembers,
+            pkMembers: pkMembers,
+            fieldConfigs: fieldConfigs,
+            direction: direction,
+            lastSyncDate: _state.lastSyncDate,
+            memberRepository: _memberRepository,
+            client: client,
+            profileBaselines: baselines,
+          );
+        } finally {
+          await _syncDao.saveProfileBaselines(baselines);
+        }
 
         // Detect stale-link clears.
         final afterMembers = await _memberRepository.getAllMembers();
@@ -3133,6 +3151,9 @@ class PluralKitSyncService {
         }
       }
     }
+    final baselines = PkProfileBaselines.parse(
+      (await _syncDao.getSyncState()).fieldSyncConfig,
+    );
     final nowMsForCreateLease = DateTime.now().millisecondsSinceEpoch;
 
     var created = 0;
@@ -3267,15 +3288,22 @@ class PluralKitSyncService {
           ),
         );
         if (localMember != null) {
-          final hasPkColor = pk.color != null && pk.color!.isNotEmpty;
+          final local = localMember;
+          bool pull(PkBaselineField field) =>
+              baselines.shouldPull(field, local, pk);
+          final pullColor = pull(PkBaselineField.color) && _hasText(pk.color);
           final updatedMember = localMember.copyWith(
-            pronouns: pk.pronouns,
-            bio: pk.description,
-            birthday: pk.birthday,
-            customColorHex: hasPkColor ? pk.color : localMember.customColorHex,
-            customColorEnabled: hasPkColor
-                ? true
-                : localMember.customColorEnabled,
+            pronouns: pull(PkBaselineField.pronouns)
+                ? pk.pronouns
+                : localMember.pronouns,
+            bio: pull(PkBaselineField.description)
+                ? pk.description
+                : localMember.bio,
+            birthday: pull(PkBaselineField.birthday)
+                ? pk.birthday
+                : localMember.birthday,
+            customColorHex: pullColor ? pk.color : localMember.customColorHex,
+            customColorEnabled: pullColor || localMember.customColorEnabled,
             proxyTagsJson: pk.proxyTagsJson ?? localMember.proxyTagsJson,
             pkBannerUrl: bannerCache.pkBannerUrl,
             pkBannerImageData: bannerCache.pkBannerImageData,
@@ -3312,6 +3340,7 @@ class PluralKitSyncService {
                 }.contains(k),
               );
           await _memberRepository.applyPluralKitLink(localMember.id, patch);
+          baselines.commitPull(localMember.id);
           updated++;
         } else {
           // F5: a same-name lease-bearing local is likely the orphaned create
@@ -3346,32 +3375,32 @@ class PluralKitSyncService {
             updated++;
             continue;
           }
-          await _memberRepository.createMember(
-            domain.Member(
-              id: _uuid.v4(),
-              name: pk.name,
-              pronouns: pk.pronouns,
-              bio: pk.description,
-              birthday: pk.birthday,
-              emoji: '❔',
-              isActive: true,
-              createdAt: pk.created ?? DateTime.now(),
-              customColorHex: pk.color,
-              customColorEnabled: pk.color != null && pk.color!.isNotEmpty,
-              proxyTagsJson: pk.proxyTagsJson,
-              pkBannerUrl: bannerCache.pkBannerUrl,
-              profileHeaderSource: _hasText(bannerCache.pkBannerUrl)
-                  ? domain.MemberProfileHeaderSource.pluralKit
-                  : domain.MemberProfileHeaderSource.prism,
-              pkBannerImageData: bannerCache.pkBannerImageData,
-              pkBannerCachedUrl: bannerCache.pkBannerCachedUrl,
-              pluralkitUuid: pk.uuid,
-              pluralkitId: pk.id,
-              pluralkitDisplayName: pk.displayName,
-              avatarImageData: avatarCache.avatarImageData,
-              pkAvatarCachedUrl: avatarCache.pkAvatarCachedUrl,
-            ),
+          final newMember = domain.Member(
+            id: _uuid.v4(),
+            name: pk.name,
+            pronouns: pk.pronouns,
+            bio: pk.description,
+            birthday: pk.birthday,
+            emoji: '❔',
+            isActive: true,
+            createdAt: pk.created ?? DateTime.now(),
+            customColorHex: pk.color,
+            customColorEnabled: pk.color != null && pk.color!.isNotEmpty,
+            proxyTagsJson: pk.proxyTagsJson,
+            pkBannerUrl: bannerCache.pkBannerUrl,
+            profileHeaderSource: _hasText(bannerCache.pkBannerUrl)
+                ? domain.MemberProfileHeaderSource.pluralKit
+                : domain.MemberProfileHeaderSource.prism,
+            pkBannerImageData: bannerCache.pkBannerImageData,
+            pkBannerCachedUrl: bannerCache.pkBannerCachedUrl,
+            pluralkitUuid: pk.uuid,
+            pluralkitId: pk.id,
+            pluralkitDisplayName: pk.displayName,
+            avatarImageData: avatarCache.avatarImageData,
+            pkAvatarCachedUrl: avatarCache.pkAvatarCachedUrl,
           );
+          await _memberRepository.createMember(newMember);
+          baselines.recordLink(newMember, pk);
           created++;
         }
       } catch (e, st) {
@@ -3382,6 +3411,7 @@ class PluralKitSyncService {
         );
       }
     }
+    await _syncDao.saveProfileBaselines(baselines);
     debugPrint(
       '[PK_SVC] _importMembers: done — created=$created updated=$updated '
       'skipped=$skipped failures=$failures (input=${pkMembers.length})',
@@ -4283,12 +4313,15 @@ class PluralKitSyncService {
     final rowStartTime = truncatePkTimestampToDriftPrecision(
       switchEntry.timestamp,
     );
+    // Match on the DB's unique (switch, member) key first. The row at the
+    // deterministic id may since have been reassigned to another member; moving
+    // it back while a different row holds this pair violates the unique index.
     var existing =
-        await _frontingSessionRepository.getSessionById(rowId) ??
         await _findSessionByPkSwitchAndMember(
           switchId: switchEntry.id,
           localId: localId,
-        );
+        ) ??
+        await _frontingSessionRepository.getSessionById(rowId);
 
     if (existing == null) {
       // Incremental scope only (`!corrective` leaves the corrective rebuild
@@ -6135,6 +6168,19 @@ class PluralKitSyncService {
     // user configured pull-only so an unrelated edit never pushes them.
     final config = fieldConfigs[member.id] ?? const PkFieldSyncConfig();
     final allowedFields = _pushAllowedPayloadKeys(config, globalDirection);
+    final baselines = PkProfileBaselines.parse(
+      (await _syncDao.getSyncState()).fieldSyncConfig,
+    );
+    if (globalDirection != PkSyncDirection.pushOnly) {
+      // An unrelated edit must not carry along text kept separate by an import,
+      // nor a stale value over a change made on PluralKit.
+      for (final field in PkBaselineField.values) {
+        if (baselines.isKept(member.id, field) ||
+            baselines.isUnchangedLocally(field, member)) {
+          allowedFields.remove(field.key);
+        }
+      }
+    }
 
     // Every relevant field is pull-only (or sync disabled): nothing to push.
     // Skip without a network call — the gated payload would be `{}`, which PK
@@ -6158,15 +6204,19 @@ class PluralKitSyncService {
             _hasText(member.customColorHex));
     if (!hasAnyPushableValue) return false;
 
+    final dropped = <String>{};
     try {
       await push.pushMemberFull(
         member,
         client,
+        onFieldSkipped: (field, _) => dropped.add(field),
         // Proxy-tag removals route through manual sync's delete-risk preview;
         // never include them on the auto-push PATCH.
         includeProxyTags: false,
         allowedFields: allowedFields,
       );
+      baselines.recordPushed(member, allowedFields.difference(dropped));
+      await _syncDao.saveProfileBaselines(baselines);
       return true;
     } on PkStaleLinkException {
       try {

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:prism_plurality/core/database/app_database.dart';
 import 'package:prism_plurality/core/database/tables/pluralkit_sync_state_table.dart';
+import 'package:prism_plurality/features/pluralkit/models/pk_profile_baselines.dart';
 
 part 'pluralkit_sync_dao.g.dart';
 
@@ -32,6 +33,28 @@ class PluralKitSyncDao extends DatabaseAccessor<AppDatabase>
 
   Future<void> upsertSyncState(PluralKitSyncStateCompanion state) =>
       into(pluralKitSyncState).insertOnConflictUpdate(state);
+
+  /// Persist the members changed in [baselines] without disturbing the rest of
+  /// `fieldSyncConfig`.
+  Future<void> saveProfileBaselines(PkProfileBaselines baselines) async {
+    if (!baselines.hasChanges) return;
+    await updateFieldSyncConfig(baselines.mergeInto);
+  }
+
+  /// Rewrite `fieldSyncConfig` from its current value in one transaction. The
+  /// column holds several independent settings, so a separate read and write
+  /// could discard one saved in between.
+  Future<void> updateFieldSyncConfig(
+    String? Function(String? current) update,
+  ) => attachedDatabase.transaction(() async {
+    final current = await getSyncState();
+    await upsertSyncState(
+      PluralKitSyncStateCompanion(
+        id: const Value(_configId),
+        fieldSyncConfig: Value(update(current.fieldSyncConfig)),
+      ),
+    );
+  });
 
   /// Plan 02 R1: read the current link epoch (0 when no row exists yet).
   Future<int> getLinkEpoch() async {

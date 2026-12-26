@@ -2802,6 +2802,7 @@ class _MemberEditorPluralKitSection extends ConsumerWidget {
         pushService: const PkPushService(),
         client: client,
         bus: bus,
+        syncDao: db.pluralKitSyncDao,
       );
       final resolution = state != null
           ? PkResolutionSnapshot(

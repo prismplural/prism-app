@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:prism_plurality/domain/models/member.dart' as domain;
 import 'package:prism_plurality/domain/repositories/member_repository.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_models.dart';
+import 'package:prism_plurality/features/pluralkit/models/pk_profile_baselines.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_sync_config.dart';
 import 'package:prism_plurality/features/pluralkit/services/pk_avatar_cache_service.dart';
 import 'package:prism_plurality/features/pluralkit/services/pk_banner_cache_service.dart';
@@ -93,6 +94,8 @@ class PkBidirectionalService {
   /// [lastSyncDate] — the last time a sync completed (unused here, kept for API stability).
   /// [memberRepository] — for persisting pulled changes.
   /// [client] — PK API client.
+  /// [profileBaselines] — last agreed profile values; when supplied, text
+  ///   written in Prism is never replaced by a pull. The caller persists it.
   /// [onPushSkipped] — optional hook invoked once per push-skip message so
   ///   the orchestrator can merge them into its user-facing error channel.
   ///
@@ -110,6 +113,7 @@ class PkBidirectionalService {
     required DateTime? lastSyncDate,
     required MemberRepository memberRepository,
     required PluralKitClient client,
+    PkProfileBaselines? profileBaselines,
     void Function(String message)? onPushSkipped,
   }) async {
     int pulled = 0;
@@ -176,8 +180,19 @@ class PkBidirectionalService {
         // it differs from PK, and it is not a would-clear (local empty + PK
         // populated). The push fires only when at least one field qualifies.
         final allowedFields = _pushableFields(local, pk, config, direction);
+        if (profileBaselines != null && direction != PkSyncDirection.pushOnly) {
+          // Two-way: never publish text an import deliberately kept separate,
+          // and don't undo an edit that was made only on PluralKit.
+          for (final field in PkBaselineField.values) {
+            if (profileBaselines.isKept(local.id, field) ||
+                profileBaselines.isUnchangedLocally(field, local)) {
+              allowedFields.remove(field.key);
+            }
+          }
+        }
         if (allowedFields.isNotEmpty) {
           final localName = local.name;
+          final dropped = <String>{};
           try {
             await _pushService.pushMember(
               local,
@@ -185,8 +200,14 @@ class PkBidirectionalService {
               pkMember: pk,
               includeProxyTags: allowedFields.contains('proxy_tags'),
               allowedFields: allowedFields,
-              onFieldSkipped: (field, reason) =>
-                  recordPushSkip("'$localName': $field $reason."),
+              onFieldSkipped: (field, reason) {
+                dropped.add(field);
+                recordPushSkip("'$localName': $field $reason.");
+              },
+            );
+            profileBaselines?.recordPushed(
+              local,
+              allowedFields.difference(dropped),
             );
             if (needsIdentityRepair) {
               // F16: a generic DB failure on this link-back must not abort the
@@ -258,8 +279,10 @@ class PkBidirectionalService {
             direction,
             memberRepository,
             forceWrite: needsIdentityRepair,
+            profileBaselines: profileBaselines,
           ),
         );
+        if (ok) profileBaselines?.commitPull(local.id);
         if (ok && applied) {
           pulled++;
           continue;
@@ -615,8 +638,12 @@ class PkBidirectionalService {
     PkSyncDirection direction,
     MemberRepository memberRepository, {
     bool forceWrite = false,
+    PkProfileBaselines? profileBaselines,
   }) async {
     if (!direction.pullEnabled) return false;
+
+    bool mayPull(PkBaselineField field) =>
+        profileBaselines?.shouldPull(field, local, pk) ?? true;
 
     var updated = local;
     var changed = forceWrite;
@@ -627,19 +654,22 @@ class PkBidirectionalService {
         changed = true;
       }
     }
-    if (_pullField(config.pronouns, direction)) {
+    if (_pullField(config.pronouns, direction) &&
+        mayPull(PkBaselineField.pronouns)) {
       if (local.pronouns != pk.pronouns) {
         updated = updated.copyWith(pronouns: pk.pronouns);
         changed = true;
       }
     }
-    if (_pullField(config.description, direction)) {
+    if (_pullField(config.description, direction) &&
+        mayPull(PkBaselineField.description)) {
       if (local.bio != pk.description) {
         updated = updated.copyWith(bio: pk.description);
         changed = true;
       }
     }
-    if (_pullField(config.birthday, direction)) {
+    if (_pullField(config.birthday, direction) &&
+        mayPull(PkBaselineField.birthday)) {
       final localBd = _normalizeBirthday(local.birthday);
       final pkBd = _normalizeBirthday(pk.birthday);
       if (localBd != pkBd) {
@@ -647,7 +677,7 @@ class PkBidirectionalService {
         changed = true;
       }
     }
-    if (_pullField(config.color, direction)) {
+    if (_pullField(config.color, direction) && mayPull(PkBaselineField.color)) {
       final localColor = _normalizeColor(local.customColorHex);
       final pkColor = _normalizeColor(pk.color);
       if (pkColor != null &&

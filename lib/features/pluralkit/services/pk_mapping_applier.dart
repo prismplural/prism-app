@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:prism_plurality/core/database/app_database.dart';
 import 'package:prism_plurality/core/database/daos/pk_mapping_state_dao.dart';
+import 'package:prism_plurality/core/database/daos/pluralkit_sync_dao.dart';
 import 'package:prism_plurality/core/sync/prism_sync_providers.dart'
     show triggerOutboxDrain;
 import 'package:prism_plurality/core/sync/sync_runtime_state.dart';
@@ -10,6 +11,7 @@ import 'package:prism_plurality/data/repositories/sync_record_mixin.dart';
 import 'package:prism_plurality/domain/models/member.dart' as domain;
 import 'package:prism_plurality/domain/repositories/member_repository.dart';
 import 'package:prism_plurality/features/pluralkit/models/pk_models.dart';
+import 'package:prism_plurality/features/pluralkit/models/pk_profile_baselines.dart';
 import 'package:prism_plurality/features/pluralkit/services/pk_banner_cache_service.dart';
 import 'package:prism_plurality/features/pluralkit/services/pk_push_service.dart';
 import 'package:prism_plurality/features/pluralkit/services/pk_sync_event.dart';
@@ -127,6 +129,7 @@ class PkMappingApplier {
   final PkBannerCacheService _bannerCacheService;
   final Uuid _uuid;
   final DateTime Function() _now;
+  final PluralKitSyncDao? _syncDao;
   final PkSyncEventBus _bus;
 
   /// Short id of the connected system, when the caller knows it. Used for the
@@ -147,7 +150,9 @@ class PkMappingApplier {
     PkBannerCacheService? bannerCacheService,
     Uuid? uuid,
     DateTime Function()? now,
+    PluralKitSyncDao? syncDao,
   }) : _members = members,
+       _syncDao = syncDao,
        _state = state,
        _pushService = pushService,
        _client = client,
@@ -415,6 +420,7 @@ class PkMappingApplier {
     if (local.pluralkitUuid == pk.uuid &&
         local.pluralkitId == pk.id &&
         !local.pluralkitSyncIgnored) {
+      await _recordLinkBaseline(local, pk, onlyIfAbsent: true);
       return;
     }
 
@@ -512,6 +518,22 @@ class PkMappingApplier {
       exceptLocalId: local.id,
       action: () => _members.applyPluralKitLink(updated.id, patch),
     );
+    await _recordLinkBaseline(updated, pk);
+  }
+
+  /// Remember which profile fields differ at link time, so later syncs keep
+  /// the text written in Prism.
+  Future<void> _recordLinkBaseline(
+    domain.Member local,
+    PKMember pk, {
+    bool onlyIfAbsent = false,
+  }) async {
+    final dao = _syncDao;
+    if (dao == null) return;
+    final baselines = PkProfileBaselines.parse(
+      (await dao.getSyncState()).fieldSyncConfig,
+    )..recordLink(local, pk, onlyIfAbsent: onlyIfAbsent);
+    await dao.saveProfileBaselines(baselines);
   }
 
   static bool _isNullOrEmpty(String? s) => s == null || s.isEmpty;

@@ -1,7 +1,5 @@
-import 'package:drift/drift.dart' as drift;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:prism_plurality/core/database/app_database.dart' hide Member;
 import 'package:prism_plurality/core/database/daos/pk_mapping_state_dao.dart';
 import 'package:prism_plurality/domain/models/member.dart';
 import 'package:prism_plurality/core/database/database_provider.dart';
@@ -147,17 +145,8 @@ class PkSyncDirectionNotifier extends Notifier<PkSyncDirection> {
     // Persist to the fieldSyncConfig column without clobbering reserved
     // metadata like `__mode__`.
     final syncDao = ref.read(pluralKitSyncDaoProvider);
-    final row = await syncDao.getSyncState();
-    await syncDao.upsertSyncState(
-      PluralKitSyncStateCompanion(
-        id: const drift.Value('pk_config'),
-        fieldSyncConfig: drift.Value(
-          serializeFieldSyncConfigWithGlobalDirection(
-            row.fieldSyncConfig,
-            direction,
-          ),
-        ),
-      ),
+    await syncDao.updateFieldSyncConfig(
+      (current) => serializeFieldSyncConfigWithGlobalDirection(current, direction),
     );
   }
 }
@@ -198,14 +187,8 @@ class PkSyncModeNotifier extends Notifier<PkSyncMode> {
     _writeGeneration++;
     state = mode;
     final syncDao = ref.read(pluralKitSyncDaoProvider);
-    final row = await syncDao.getSyncState();
-    await syncDao.upsertSyncState(
-      PluralKitSyncStateCompanion(
-        id: const drift.Value('pk_config'),
-        fieldSyncConfig: drift.Value(
-          serializeFieldSyncConfigWithMode(row.fieldSyncConfig, mode),
-        ),
-      ),
+    await syncDao.updateFieldSyncConfig(
+      (current) => serializeFieldSyncConfigWithMode(current, mode),
     );
   }
 }
@@ -241,17 +224,8 @@ class PkSleepSyncBehaviorNotifier extends Notifier<PkSleepSyncBehavior> {
     _writeGeneration++;
     state = behavior;
     final syncDao = ref.read(pluralKitSyncDaoProvider);
-    final row = await syncDao.getSyncState();
-    await syncDao.upsertSyncState(
-      PluralKitSyncStateCompanion(
-        id: const drift.Value('pk_config'),
-        fieldSyncConfig: drift.Value(
-          serializeFieldSyncConfigWithSleepSyncBehavior(
-            row.fieldSyncConfig,
-            behavior,
-          ),
-        ),
-      ),
+    await syncDao.updateFieldSyncConfig(
+      (current) => serializeFieldSyncConfigWithSleepSyncBehavior(current, behavior),
     );
   }
 }

@@ -114,6 +114,7 @@ class PkAutoPollNotifier extends Notifier<void> {
   Timer? _timer;
   bool _foreground = false;
   DateTime? _suppressUntil;
+  bool _catchUpPending = false; // foregrounded before state/settings loaded
   Duration? _overrideNext; // one-shot longer delay after 429
   final _rng = Random();
 
@@ -129,6 +130,13 @@ class PkAutoPollNotifier extends Notifier<void> {
   void markForegrounded(bool value) {
     if (_foreground == value) return;
     _foreground = value;
+    // On a cold start the shell foregrounds us before the PK state and settings
+    // have loaded, so the immediate tick below can only skip. Owe one, and pay
+    // it from [_reschedule] once both are ready.
+    _catchUpPending =
+        value &&
+        (!ref.read(pluralKitSyncProvider).canAutoSync ||
+            ref.read(pkAutoPollSettingsProvider).value == null);
     _reschedule();
     if (value) {
       // Immediate catch-up on resume — mirrors Rust sync's onResume pattern.
@@ -154,6 +162,12 @@ class PkAutoPollNotifier extends Notifier<void> {
     if (settings == null || !settings.enabled) return;
     final pkState = ref.read(pluralKitSyncProvider);
     if (!pkState.canAutoSync) return;
+
+    if (_catchUpPending) {
+      _catchUpPending = false;
+      _timer = Timer(Duration.zero, _tickOnce);
+      return;
+    }
 
     final base = _overrideNext ?? Duration(seconds: settings.intervalSeconds);
     _overrideNext = null;
@@ -181,9 +195,10 @@ class PkAutoPollNotifier extends Notifier<void> {
         );
         return;
       }
-      final pkState = ref.read(pluralKitSyncProvider);
       final tokenPresent = await _hasStoredTokenForLog();
       if (!ref.mounted) return;
+      // Read after the await: the state may have finished loading meanwhile.
+      final pkState = ref.read(pluralKitSyncProvider);
       final gate = _autoSyncGateSnapshot(pkState, tokenPresent: tokenPresent);
       if (!pkState.canAutoSync) {
         bus.emit(

@@ -1230,6 +1230,74 @@ void main() {
       expect(tombstone.pluralkitUuid, switchId, reason: 'link left intact');
     });
 
+    test('performFullImport adopts the row already holding (switch, member) '
+        'when the deterministic id belongs to a reassigned session', () async {
+      final db = _makeDb();
+      addTearDown(db.close);
+      final memberRepo = DriftMemberRepository(db.membersDao, null);
+      await memberRepo.createMember(
+        _member(localId: 'local-a', pkShortId: 'pkA', pkUuid: 'uuid-a'),
+      );
+      await memberRepo.createMember(
+        _member(localId: 'local-b', pkShortId: 'pkB', pkUuid: 'uuid-b'),
+      );
+      const switchId = '11111111-1111-4111-8111-111111111111';
+      final start = DateTime.utc(2026, 1, 1, 10);
+      final end = DateTime.utc(2026, 1, 1, 12);
+      final deterministicId = derivePkSessionId(switchId, 'uuid-a');
+      final sessionRepo = DriftFrontingSessionRepository(
+        db.frontingSessionsDao,
+        null,
+      );
+      await sessionRepo.createSession(
+        domain_fs.FrontingSession(
+          id: deterministicId,
+          startTime: start,
+          endTime: end,
+          memberId: 'local-b',
+        ),
+      );
+      await sessionRepo.createSession(
+        domain_fs.FrontingSession(
+          id: 'pushed-row',
+          startTime: start,
+          endTime: end,
+          memberId: 'local-a',
+          pluralkitUuid: switchId,
+        ),
+      );
+      final service = _makeService(
+        db: db,
+        client: _FakeClient([
+          [
+            PKSwitch(
+              id: '22222222-2222-4222-8222-222222222222',
+              timestamp: end,
+              members: const [],
+            ),
+            PKSwitch(id: switchId, timestamp: start, members: const ['pkA']),
+          ],
+          [],
+        ]),
+        memberRepo: memberRepo,
+        sessionRepo: sessionRepo,
+      );
+      await service.setToken('t');
+      await service.confirmDirection();
+      await service.acknowledgeMapping();
+
+      await service.performFullImport();
+
+      expect(await sessionRepo.getAllSessions(), hasLength(2));
+      final adopted = await sessionRepo.getSessionById('pushed-row');
+      expect(adopted!.memberId, 'local-a');
+      expect(adopted.pluralkitUuid, switchId);
+      expect(adopted.endTime, _sameInstant(end));
+      final reassigned = await sessionRepo.getSessionById(deterministicId);
+      expect(reassigned!.memberId, 'local-b');
+      expect(reassigned.pluralkitUuid, isNull);
+    });
+
     test('performFullImport preserves a soft-deleted PK tombstone found via '
         'the (uuid, member) fallback when its legacy id differs from the '
         'deterministic id (2026-06 PK audit H5)', () async {
