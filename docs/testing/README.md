@@ -21,6 +21,14 @@ This runs analysis and Dart/widget tests outside `test/e2e/`, excluding the inte
 
 Results, logs, and environment information go to `test-results/` by default. Set `PRISM_TEST_RESULTS_DIR` to choose another location.
 
+CI also runs the habit, fronting, analytics and property tests in New York
+time, because clock-change bugs cannot show up under UTC. To do the same for a
+date-related change:
+
+```bash
+TZ=America/New_York flutter test test/property test/features/habits test/features/fronting test/features/settings/providers
+```
+
 Set `PRISM_TEST_CONCURRENCY=2` to limit concurrent Flutter test suites in the
 fast and native runners, including the required-native wrapper and native
 avatar smoke. The value must be a positive integer; unset or empty preserves

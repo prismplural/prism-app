@@ -414,8 +414,9 @@ void main() {
       'switches per day counts active-set composition changes, not row count',
       () {
         final range = DateTimeRange(
-          start: DateTime(2026, 3, 1, 0, 0),
-          end: DateTime(2026, 3, 11, 0, 0), // exactly 10 days
+          // UTC, so no zone's clock change makes this shorter than 10 days.
+          start: DateTime.utc(2026, 3, 1),
+          end: DateTime.utc(2026, 3, 11),
         );
 
         // 20 disjoint sessions, all the same member, evenly spread across

@@ -26,6 +26,15 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: scripts/test_fast.sh
+      # Runners use UTC, where clock-change bugs cannot show up.
+      - name: Run date-sensitive tests in New York time
+        env:
+          TZ: America/New_York
+        run: |
+          flutter test test/property test/features/habits \
+            test/features/fronting test/features/settings/providers \
+            --exclude-tags='integration || slow || fixture-gen || benchmark || golden' \
+            --file-reporter json:test-results/new-york-tests.json
       - if: always()
         uses: actions/upload-artifact@v4
         with:
