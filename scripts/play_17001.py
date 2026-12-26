@@ -1,5 +1,4 @@
 """Owner-dispatched Google Play verification and testing-track promotion for 17001."""
-import base64
 import hashlib
 import json
 import os
@@ -39,14 +38,9 @@ def universal(version):
              if v.get("generatedUniversalApk")]
     require(len(items) == 1, "Expected exactly one universal APK")
     item = items[0]
-    value = item["certificateSha256Hash"]
-    if re.fullmatch(r"[a-fA-F0-9]{64}", value.replace(":", "")):
-        digest = bytes.fromhex(value.replace(":", ""))
-    else:
-        digest = base64.b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True)
-    require(len(digest) == 32, "Invalid Play SHA-256 length")
-    print("Play", version, "fingerprint length", len(value), "SHA-256", digest.hex())
-    return digest.hex(), quote(item["generatedUniversalApk"]["downloadId"], safe="")
+    digest = item["certificateSha256Hash"].replace(":", "").lower()
+    require(re.fullmatch(r"[a-f0-9]{64}", digest), "Invalid Play SHA-256")
+    return digest, quote(item["generatedUniversalApk"]["downloadId"], safe="")
 
 
 def verify():
@@ -58,12 +52,11 @@ def verify():
                  if re.fullmatch(r"\d+\.\d+\.\d+", p.name)),
                 key=lambda p: tuple(map(int, p.name.split("."))))
     certs = subprocess.check_output([tools / "apksigner", "verify", "--print-certs", apk], text=True)
-    for line in certs.splitlines():
-        if "certificate SHA-256 digest:" in line:
-            print(line)
-    actual = re.findall(r"^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})$", certs, re.M)
-    require([value.lower() for value in actual] == [signer],
-            "APK signer does not match Play")
+    # SDK 37 prints "V3.0 Signer:" instead of "Signer #1". The separate
+    # Source Stamp Signer identifies the distributor, not the app signer.
+    actual = [line.split("digest: ", 1)[-1].strip().lower() for line in certs.splitlines()
+              if "certificate SHA-256 digest:" in line and not line.startswith("Source Stamp Signer")]
+    require(actual == [signer], "APK signer does not match Play")
     package = subprocess.check_output([tools / "aapt", "dump", "badging", apk], text=True).splitlines()[0]
     require(package.startswith(f"package: name='{APP}' versionCode='17001' versionName='0.17.0'"),
             "Wrong Android package or version")
