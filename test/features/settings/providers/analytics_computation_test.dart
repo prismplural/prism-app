@@ -511,6 +511,21 @@ void main() {
       expect(buckets['evening'], 180);
     });
 
+    test('leftover seconds still count toward the bucket', () {
+      final start = DateTime(2026, 3, 10, 13);
+      final result = computeAnalyticsFromRows([
+        // Six sessions of 1 minute 30 seconds: 9 minutes in total.
+        for (var i = 0; i < 6; i++)
+          FakeSession(
+            startTime: start.add(Duration(minutes: 5 * i)),
+            endTime: start.add(Duration(minutes: 5 * i, seconds: 90)),
+            memberId: 'a',
+          ),
+      ], DateTimeRange(start: start, end: DateTime(2026, 3, 10, 15)));
+
+      expect(result.memberStats.single.timeOfDayBreakdown, {'afternoon': 9});
+    });
+
     test('session crossing bucket boundary splits minutes correctly', () {
       final range = DateTimeRange(
         start: DateTime(2026, 3, 10, 0, 0),

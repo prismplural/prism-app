@@ -196,4 +196,53 @@ void main() {
       expect(result, isFalse);
     });
   });
+
+  // These need a zone with clock changes, for example TZ=America/New_York
+  // or TZ=Europe/London. They pass trivially under UTC.
+  group('interval habits across clock changes', () {
+    for (final lastDone in [
+      DateTime(2026, 3, 8, 23, 20), // US clocks go forward
+      DateTime(2026, 3, 29, 23, 20), // EU clocks go forward
+    ]) {
+      test('due the day after $lastDone', () {
+        final now = DateTime(lastDone.year, lastDone.month, lastDone.day + 1, 9);
+        final habit = Habit(
+          id: 'h',
+          name: 'h',
+          createdAt: lastDone,
+          modifiedAt: lastDone,
+          frequency: HabitFrequency.interval,
+          intervalDays: 1,
+        );
+        final completions = [
+          HabitCompletion(
+            id: 'c',
+            habitId: 'h',
+            completedAt: lastDone,
+            createdAt: lastDone,
+            modifiedAt: lastDone,
+          ),
+        ];
+
+        expect(
+          isHabitDueToday(
+            habit: habit,
+            todayCompletions: const [],
+            allCompletions: completions,
+            now: now,
+          ),
+          isTrue,
+        );
+        expect(
+          isHabitCompletedForCurrentPeriod(
+            habit: habit,
+            todayCompletions: const [],
+            allCompletions: completions,
+            now: now,
+          ),
+          isFalse,
+        );
+      });
+    }
+  });
 }

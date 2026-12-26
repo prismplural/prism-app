@@ -336,7 +336,12 @@ FrontingAnalytics computeAnalyticsFromRows(
         medianDuration: median,
         shortestSession: durations.first,
         longestSession: durations.last,
-        timeOfDayBreakdown: memberTimeBuckets[entry.key] ?? {},
+        timeOfDayBreakdown: {
+          for (final bucket
+              in (memberTimeBuckets[entry.key] ?? const <String, int>{})
+                  .entries)
+            bucket.key: (bucket.value / 60).round(),
+        },
       ),
     );
   }
@@ -721,9 +726,9 @@ void _addTimeBuckets(
       cursor.hour + 1,
     );
     final chunkEnd = nextHour.isAfter(end) ? end : nextHour;
-    final minutes = chunkEnd.difference(cursor).inMinutes;
+    final seconds = chunkEnd.difference(cursor).inSeconds;
     final bucket = TimeBucket.fromHour(cursor.hour).name;
-    buckets[bucket] = (buckets[bucket] ?? 0) + minutes;
+    buckets[bucket] = (buckets[bucket] ?? 0) + seconds;
     cursor = chunkEnd;
   }
 }

@@ -418,6 +418,28 @@ void main() {
 
   // ── scheduleForHabit: inactive / disabled guard ──────────────────────
 
+  // These need a zone with clock changes, for example TZ=America/New_York
+  // or TZ=Europe/London. They pass trivially under UTC.
+  group('scheduleForHabit — clock changes', () {
+    for (final day in [DateTime(2026, 10, 25), DateTime(2026, 11, 1)]) {
+      test('a habit done on $day is not reminded again that day', () async {
+        final tomorrow = DateTime(day.year, day.month, day.day + 1);
+        for (final habit in [
+          _habit(frequency: HabitFrequency.daily),
+          _habit(frequency: HabitFrequency.interval, intervalDays: 1),
+        ]) {
+          final fake = _FakeLocalNotificationService();
+          await HabitNotificationService(fake).scheduleForHabit(
+            habit,
+            skipCurrentPeriod: true,
+            now: DateTime(day.year, day.month, day.day, 22),
+          );
+          expect(fake.scheduleExactIntervalCalls.single.notBefore, tomorrow);
+        }
+      });
+    }
+  });
+
   group('scheduleForHabit — guard cases', () {
     test(
       'inactive habit calls cancelForHabit and returns without scheduling',

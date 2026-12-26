@@ -101,8 +101,7 @@ class HabitNotificationService {
     if (_generations[habit.id] != generation) return;
 
     final clock = now ?? DateTime.now();
-    final today = DateTime(clock.year, clock.month, clock.day);
-    final tomorrow = today.add(const Duration(days: 1));
+    final tomorrow = DateTime(clock.year, clock.month, clock.day + 1);
 
     switch (habit.frequency) {
       case HabitFrequency.daily:
@@ -161,7 +160,7 @@ class HabitNotificationService {
           maxOccurrences: intervalDays == 1 ? _dailyOccurrences : null,
           details: details,
           notBefore: skipCurrentPeriod
-              ? today.add(Duration(days: intervalDays))
+              ? DateTime(clock.year, clock.month, clock.day + intervalDays)
               : null,
         );
     }

@@ -547,10 +547,10 @@ class HabitNotifier extends AsyncNotifier<void> {
   }) {
     final completionDays = <int>{};
     for (final c in completions) {
-      completionDays.add(_localDayOrdinal(c.completedAt));
+      completionDays.add(calendarDayOrdinal(c.completedAt));
     }
 
-    var checkDay = _localDayOrdinal(today ?? DateTime.now());
+    var checkDay = calendarDayOrdinal(today ?? DateTime.now());
 
     // If today is not completed, start from yesterday
     if (!completionDays.contains(checkDay)) {
@@ -614,45 +614,21 @@ class HabitNotifier extends AsyncNotifier<void> {
     final intervalDays = habit.intervalDays;
     if (intervalDays == null || intervalDays <= 0) return 0;
 
-    final completionDates = completions
-        .map(
-          (c) => DateTime(
-            c.completedAt.year,
-            c.completedAt.month,
-            c.completedAt.day,
-          ),
-        )
+    final days = completions
+        .map((c) => calendarDayOrdinal(c.completedAt))
         .toSet();
 
-    final today = DateTime(
-      DateTime.now().year,
-      DateTime.now().month,
-      DateTime.now().day,
-    );
+    bool completedInWindowEnding(int end) =>
+        days.any((d) => d > end - intervalDays && d <= end);
 
-    // Find the most recent period end
-    var periodEnd = today;
-    var periodStart = periodEnd.subtract(Duration(days: intervalDays - 1));
-
-    // Check if current period has a completion; if not, move back one period
-    bool hasCompletionInRange(DateTime start, DateTime end) {
-      return completionDates.any(
-        (d) =>
-            (d.isAtSameMomentAs(start) || d.isAfter(start)) &&
-            (d.isAtSameMomentAs(end) || d.isBefore(end)),
-      );
-    }
-
-    if (!hasCompletionInRange(periodStart, periodEnd)) {
-      periodEnd = periodStart.subtract(const Duration(days: 1));
-      periodStart = periodEnd.subtract(Duration(days: intervalDays - 1));
-    }
+    // If the current window has no completion yet, start from the previous one.
+    var windowEnd = calendarDayOrdinal(DateTime.now());
+    if (!completedInWindowEnding(windowEnd)) windowEnd -= intervalDays;
 
     int streak = 0;
-    while (hasCompletionInRange(periodStart, periodEnd)) {
+    while (completedInWindowEnding(windowEnd)) {
       streak++;
-      periodEnd = periodStart.subtract(const Duration(days: 1));
-      periodStart = periodEnd.subtract(Duration(days: intervalDays - 1));
+      windowEnd -= intervalDays;
     }
     return streak;
   }
@@ -689,7 +665,7 @@ class HabitNotifier extends AsyncNotifier<void> {
     if (completions.isEmpty) return 0;
     final days = <int>{};
     for (final c in completions) {
-      days.add(_localDayOrdinal(c.completedAt));
+      days.add(calendarDayOrdinal(c.completedAt));
     }
     final sorted = days.toList()..sort();
     var run = 1;
@@ -705,10 +681,6 @@ class HabitNotifier extends AsyncNotifier<void> {
     }
     return best;
   }
-
-  int _localDayOrdinal(DateTime date) =>
-      DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
-      Duration.millisecondsPerDay;
 
   /// Walk weeks chronologically from the earliest completion-bearing week
   /// to the latest. For each intermediate week (including weeks with no
@@ -758,38 +730,20 @@ class HabitNotifier extends AsyncNotifier<void> {
     if (intervalDays == null || intervalDays <= 0) return 0;
     if (completions.isEmpty) return 0;
 
-    final completionDates =
+    final days =
         completions
-            .map(
-              (c) => DateTime(
-                c.completedAt.year,
-                c.completedAt.month,
-                c.completedAt.day,
-              ),
-            )
+            .map((c) => calendarDayOrdinal(c.completedAt))
             .toSet()
             .toList()
           ..sort();
-    if (completionDates.isEmpty) return 0;
 
-    // Anchor at the earliest completion's day.
-    var windowStart = completionDates.first;
-    final lastDate = completionDates.last;
     var run = 0;
     var best = 0;
-
-    while (!windowStart.isAfter(lastDate)) {
-      final windowEnd = windowStart.add(Duration(days: intervalDays - 1));
-      final hasInRange = completionDates.any(
-        (d) => !d.isBefore(windowStart) && !d.isAfter(windowEnd),
-      );
-      if (hasInRange) {
-        run++;
-        if (run > best) best = run;
-      } else {
-        run = 0;
-      }
-      windowStart = windowEnd.add(const Duration(days: 1));
+    // Anchor at the earliest completion's day.
+    for (var start = days.first; start <= days.last; start += intervalDays) {
+      final completed = days.any((d) => d >= start && d < start + intervalDays);
+      run = completed ? run + 1 : 0;
+      if (run > best) best = run;
     }
     return best;
   }
@@ -797,9 +751,8 @@ class HabitNotifier extends AsyncNotifier<void> {
   /// Returns an integer representing the ISO week number * year
   /// (unique key per week).
   int _weekNumber(DateTime date) {
-    // Simple approach: days since epoch / 7, offset to align with weeks
-    final epoch = DateTime(1970, 1, 5); // Monday
-    return date.difference(epoch).inDays ~/ 7;
+    // Ordinal 4 is Monday 1970-01-05.
+    return (calendarDayOrdinal(date) - 4) ~/ 7;
   }
 }
 

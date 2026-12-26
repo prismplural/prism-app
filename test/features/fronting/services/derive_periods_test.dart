@@ -1130,4 +1130,42 @@ void main() {
       }
     });
   });
+
+  group('same-member handoffs', () {
+    DateTime at(int hour) => DateTime(2026, 4, 1, hour);
+
+    test('a handoff during an unchanged co-front stays one period', () {
+      final result = deriveMaximalPeriods(
+        _input(
+          sessions: [
+            _s(id: 'a1', memberId: 'a', start: at(8), end: at(9)),
+            _s(id: 'b1', memberId: 'b', start: at(8), end: at(12)),
+            _s(id: 'a2', memberId: 'a', start: at(9), end: at(12)),
+          ],
+        ),
+      );
+
+      expect(result, hasLength(1));
+      expect(result.single.start, at(8));
+      expect(result.single.end, at(12));
+      expect(result.single.activeMembers, unorderedEquals(['a', 'b']));
+      expect(result.single.sessionIds, unorderedEquals(['a1', 'b1', 'a2']));
+    });
+
+    test('a merged period keeps an always-present member who left early', () {
+      final result = deriveMaximalPeriods(
+        _input(
+          sessions: [
+            _s(id: 'b1', memberId: 'b', start: at(8), end: at(9)),
+            _s(id: 'h1', memberId: 'host', start: at(8), end: at(9)),
+            _s(id: 'b2', memberId: 'b', start: at(9), end: at(12)),
+          ],
+          members: {'host': _m('host', isAlwaysFronting: true)},
+        ),
+      );
+
+      expect(result, hasLength(1));
+      expect(result.single.alwaysPresentMembers, ['host']);
+    });
+  });
 }

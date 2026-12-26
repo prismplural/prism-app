@@ -632,7 +632,7 @@ List<FrontingPeriod> _collapseAndAnnotate(
     // collapsed into a brief visitor. Empty no-fronting gaps are skipped
     // earlier, so same-member rows separated by real downtime must stay split.
     if (result.isNotEmpty &&
-        _listEquals(result.last.activeMembers, p.activeMembers) &&
+        _setEquals(result.last.activeMembers.toSet(), activeMemberSet) &&
         (hadCollapsedBridge || !p.start.isAfter(result.last.end))) {
       final prev = result.removeLast();
       result.add(
@@ -642,7 +642,11 @@ List<FrontingPeriod> _collapseAndAnnotate(
           activeMembers: prev.activeMembers,
           briefVisitors: [...prev.briefVisitors, ...brief],
           sessionIds: {...prev.sessionIds, ...allSessionIds}.toList(),
-          alwaysPresentMembers: alwaysPresent,
+          alwaysPresentMembers: _alwaysPresentDuring(
+            background,
+            prev.start,
+            p.end,
+          ),
           // The merged period inherits the latter's trailing-edge state —
           // only the most recent end matters for liveness.
           isOpenEnded: isOpen,
@@ -729,14 +733,6 @@ List<String> _alwaysPresentDuring(
     }
   }
   return ids.toList()..sort();
-}
-
-bool _listEquals(List<String> a, List<String> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 bool _setEquals(Set<String> a, Set<String> b) {

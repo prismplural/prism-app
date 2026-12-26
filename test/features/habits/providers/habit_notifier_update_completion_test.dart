@@ -1032,4 +1032,89 @@ void main() {
       },
     );
   });
+
+  // These need a zone with clock changes, for example TZ=America/New_York
+  // or TZ=Europe/London. They pass trivially under UTC.
+  group('HabitNotifier streaks across clock changes', () {
+    Future<Habit> recompute(Habit habit, List<DateTime> times) async {
+      final repo = _MutableFakeHabitRepository(
+        habit: habit,
+        completions: [
+          for (var i = 0; i < times.length; i++)
+            _completion(id: 'c$i', habitId: 'h1', completedAt: times[i]),
+        ],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          habitRepositoryProvider.overrideWithValue(repo),
+          habitNotificationServiceProvider.overrideWith(
+            (ref) => _SpyHabitNotificationService(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(habitNotifierProvider.notifier)
+          .updateCompletion(
+            completionId: 'c0',
+            habitId: 'h1',
+            changedFields: {'notes': 'edited'},
+          );
+      expect(container.read(habitNotifierProvider).hasError, isFalse);
+      return (await repo.getHabitById('h1'))!;
+    }
+
+    Habit habit(HabitFrequency frequency, {int? every, List<int>? days}) =>
+        Habit(
+          id: 'h1',
+          name: 'Exercise',
+          createdAt: DateTime(2026),
+          modifiedAt: DateTime(2026),
+          frequency: frequency,
+          intervalDays: every,
+          weeklyDays: days,
+        );
+
+    test('current interval streak keeps counting past a clock change', () async {
+      // More than a year back from today, so it always crosses changes.
+      final now = DateTime.now();
+      final result = await recompute(
+        habit(HabitFrequency.interval, every: 1),
+        [
+          for (var i = 0; i < 400; i++)
+            DateTime(now.year, now.month, now.day - i, 12),
+        ],
+      );
+      expect(result.currentStreak, 400);
+    });
+
+    test('best interval streak keeps counting past a clock change', () async {
+      for (final day in [DateTime(2026, 10, 25), DateTime(2026, 11, 1)]) {
+        final result = await recompute(
+          habit(HabitFrequency.interval, every: 1),
+          [
+            DateTime(day.year, day.month, day.day, 12),
+            DateTime(day.year, day.month, day.day + 1, 12),
+          ],
+        );
+        expect(result.bestStreak, 2, reason: 'from $day');
+      }
+    });
+
+    test('completions near midnight count in their own week', () async {
+      for (final (weekday, times) in [
+        // Early Monday in summer time.
+        (1, [DateTime(2026, 7, 6, 12), DateTime(2026, 7, 13, 0, 10)]),
+        // Late Sunday in winter. The UK was on UTC+1 all through 1970, so
+        // measuring weeks from a local 1970 date shifts these instead.
+        (0, [DateTime(2026, 12, 6, 23, 30), DateTime(2026, 12, 13, 12)]),
+      ]) {
+        final result = await recompute(
+          habit(HabitFrequency.weekly, days: [weekday]),
+          times,
+        );
+        expect(result.bestStreak, 2, reason: 'weekday $weekday');
+      }
+    });
+  });
 }

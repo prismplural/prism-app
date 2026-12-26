@@ -31,14 +31,15 @@ bool _isIntervalDue(
     (a, b) => a.completedAt.isAfter(b.completedAt) ? a : b,
   );
 
-  final todayStart = DateTime(now.year, now.month, now.day);
-  final lastDay = DateTime(
-    lastCompletion.completedAt.year,
-    lastCompletion.completedAt.month,
-    lastCompletion.completedAt.day,
-  );
-  return todayStart.difference(lastDay).inDays >= habit.intervalDays!;
+  return calendarDayOrdinal(now) -
+          calendarDayOrdinal(lastCompletion.completedAt) >=
+      habit.intervalDays!;
 }
+
+/// Counts calendar days, so differences ignore 23 and 25 hour days.
+int calendarDayOrdinal(DateTime date) =>
+    DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
+    Duration.millisecondsPerDay;
 
 /// Whether [habit] has been completed for the period that is currently
 /// active. Used to suppress same-period reminder notifications once the
@@ -67,18 +68,14 @@ bool isHabitCompletedForCurrentPeriod({
     case HabitFrequency.interval:
       final intervalDays = habit.intervalDays;
       if (intervalDays == null || intervalDays <= 0) return false;
-      final habitCompletions =
-          allCompletions.where((c) => c.habitId == habit.id);
+      final habitCompletions = allCompletions.where(
+        (c) => c.habitId == habit.id,
+      );
       if (habitCompletions.isEmpty) return false;
       final last = habitCompletions.reduce(
         (a, b) => a.completedAt.isAfter(b.completedAt) ? a : b,
       );
-      final today = DateTime(now.year, now.month, now.day);
-      final lastDay = DateTime(
-        last.completedAt.year,
-        last.completedAt.month,
-        last.completedAt.day,
-      );
-      return today.difference(lastDay).inDays < intervalDays;
+      return calendarDayOrdinal(now) - calendarDayOrdinal(last.completedAt) <
+          intervalDays;
   }
 }
