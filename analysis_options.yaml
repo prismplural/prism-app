@@ -4,6 +4,8 @@ analyzer:
   exclude:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
+    # Analyzer plugin with its own dependencies; analyzed and tested on its own.
+    - "packages/prism_lints/**"
   # Warnings fail scripts/test_fast.sh; infos do not. These lints each match a
   # class of bug this app has shipped, so they are promoted from info.
   errors:
@@ -24,3 +26,9 @@ linter:
     unawaited_futures: true
     cancel_subscriptions: true
     close_sinks: true
+
+# Prism-specific rules (packages/prism_lints/README.md). They are reported by
+# `dart analyze`; `flutter analyze` can exit before the plugin answers.
+plugins:
+  prism_lints:
+    path: packages/prism_lints
