@@ -2,6 +2,40 @@
 
 All notable changes to Prism will be documented in this file.
 
+## [0.17.0] - 2026-12-26
+
+Prism 0.17.0 improves sync reliability and gives you longer to pair a new device.
+
+### Added
+
+- In chat, type a colon followed by part of an emoji name to see suggestions. Select one to insert it into your message.
+
+### Fixed
+
+#### Prism Sync
+
+- Devices could show “Connected” but stop receiving updates after a signing key changed. Update all paired devices. Missed changes may arrive on the next sync.
+- Rotating the signing key twice could leave a device unable to sync until Prism restarted.
+- On some networks, Prism could send changes but miss incoming updates when the first network address didn’t respond. We saw this on Windows.
+- New devices now wait up to five minutes for pairing, unless the relay session expires sooner. Cancelling stops the old attempt.
+- **Manage Devices** refreshes when you open it. Prism also shows an error if sync setup can’t start.
+
+#### Members and PluralKit
+
+- Linking members could overwrite differing profile text or send it to PluralKit unexpectedly.
+- Two-way sync could duplicate a PluralKit member it had already matched by name.
+- Deleting a group containing members could fail, including when a subgroup had members.
+
+#### Everyday fixes
+
+- Fixed clipping in chat, setup and PIN entry at large text sizes. Long pronouns now wrap and appear once on member profiles.
+- Resetting habits now cancels their scheduled notifications.
+- Linux now explains when the system keyring is unavailable. Fronting history also loads when no system language is set.
+
+### Before updating
+
+Back up your data and update in place. Don’t downgrade to 0.16.0 after opening your data in 0.17.0.
+
 ## [0.16.0] - 2026-11-13
 
 PluralPort import and export lets you move your system between plural apps. This release also adds pairing upload progress, desktop reminders and an option to keep fronting sessions through sleep.
