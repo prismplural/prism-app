@@ -1,0 +1,45 @@
+name: Play 0.17.0 beta
+run-name: Play 17001 / ${{ inputs.operation }}
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        description: Verify the Play APK or promote the published build to closed and open testing
+        required: true
+        default: verify
+        options: [verify, promote]
+
+permissions:
+  contents: read
+concurrency: play-17001
+
+jobs:
+  play:
+    if: github.repository == 'prismplural/prism-app' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: google-play-release
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Locate the runner's Google Cloud SDK
+        run: |
+          sdk="$(gcloud info --format='value(installation.sdk_root)')"
+          test -d "$sdk/lib/third_party/google/auth"
+          echo "PYTHONPATH=$sdk/lib/third_party" >> "$GITHUB_ENV"
+      - name: Verify Play signing and enforce release and track gates
+        env:
+          PLAY_CREDENTIALS: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          OPERATION: ${{ inputs.operation }}
+        run: python3 -P scripts/play_17001.py
+      - name: Save only the verified APK and public verification results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: play-17001-${{ inputs.operation }}
+          path: verified/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
