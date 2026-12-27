@@ -75,10 +75,38 @@ class PkProfileBaselines {
 
   bool get hasChanges => _touched.isNotEmpty;
 
+  /// True when [field] held a value both sides agreed on, PluralKit still has
+  /// it, and Prism no longer does: someone cleared it here. A field Prism never
+  /// had a value for, or one PluralKit has changed since, doesn't count.
+  bool isClearedLocally(
+    PkBaselineField field,
+    domain.Member local,
+    PKMember pk,
+  ) {
+    final pkValue = field.pkValue(pk);
+    return field.localValue(local) == null &&
+        pkValue != null &&
+        _entries[local.id]?[field.key] == _hash(pkValue);
+  }
+
+  /// Whether [field] is empty in Prism although both sides last agreed on a
+  /// value. Only a hint: PluralKit may have changed since, so check
+  /// [isClearedLocally] against its current value before clearing it there.
+  bool mayBeClearedLocally(PkBaselineField field, domain.Member local) {
+    final entry = _entries[local.id]?[field.key];
+    return field.localValue(local) == null &&
+        entry != null &&
+        entry != _kept &&
+        entry != _hash(null);
+  }
+
   /// Whether a pull should write PluralKit's value for [field]. The outcome only
   /// counts once [commitPull] confirms the member was saved: recording it for a
   /// write that failed would make the old Prism value look like a new edit.
   bool shouldPull(PkBaselineField field, domain.Member local, PKMember pk) {
+    // Don't bring back what was just cleared. The baseline stays, so a later
+    // change on PluralKit is still pulled and a pending clear is still pushed.
+    if (isClearedLocally(field, local, pk)) return false;
     final localValue = field.localValue(local);
     final pkValue = field.pkValue(pk);
     final accept =
@@ -133,10 +161,16 @@ class PkProfileBaselines {
   /// Record that PluralKit accepted Prism's values for [payloadKeys]. Leave out
   /// fields the push dropped (see `onFieldSkipped`): PluralKit still has its old
   /// value, and the next pull would write that over the Prism text.
-  void recordPushed(domain.Member local, Set<String> payloadKeys) {
+  /// [clearedKeys] are the fields the push emptied on PluralKit.
+  void recordPushed(
+    domain.Member local,
+    Set<String> payloadKeys, {
+    Set<String> clearedKeys = const {},
+  }) {
     for (final field in PkBaselineField.values) {
       final value = field.localValue(local);
-      if (value != null && payloadKeys.contains(field.key)) {
+      if (clearedKeys.contains(field.key) ||
+          (value != null && payloadKeys.contains(field.key))) {
         _set(local.id, field, _hash(value));
       }
     }

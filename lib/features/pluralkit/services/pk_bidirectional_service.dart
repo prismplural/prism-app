@@ -179,7 +179,13 @@ class PkBidirectionalService {
         // A field is includable only when push is allowed by direction config,
         // it differs from PK, and it is not a would-clear (local empty + PK
         // populated). The push fires only when at least one field qualifies.
-        final allowedFields = _pushableFields(local, pk, config, direction);
+        final allowedFields = _pushableFields(
+          local,
+          pk,
+          config,
+          direction,
+          profileBaselines,
+        );
         if (profileBaselines != null && direction != PkSyncDirection.pushOnly) {
           // Two-way: never publish text an import deliberately kept separate,
           // and don't undo an edit that was made only on PluralKit.
@@ -190,6 +196,12 @@ class PkBidirectionalService {
             }
           }
         }
+        final clearFields = {
+          for (final field in PkBaselineField.values)
+            if (allowedFields.contains(field.key) &&
+                field.localValue(local) == null)
+              field.key,
+        };
         if (allowedFields.isNotEmpty) {
           final localName = local.name;
           final dropped = <String>{};
@@ -200,6 +212,7 @@ class PkBidirectionalService {
               pkMember: pk,
               includeProxyTags: allowedFields.contains('proxy_tags'),
               allowedFields: allowedFields,
+              clearFields: clearFields,
               onFieldSkipped: (field, reason) {
                 dropped.add(field);
                 recordPushSkip("'$localName': $field $reason.");
@@ -208,6 +221,7 @@ class PkBidirectionalService {
             profileBaselines?.recordPushed(
               local,
               allowedFields.difference(dropped),
+              clearedKeys: clearFields,
             );
             if (needsIdentityRepair) {
               // F16: a generic DB failure on this link-back must not abort the
@@ -531,15 +545,19 @@ class PkBidirectionalService {
   /// is included only when its direction config allows push, it differs from
   /// the PK value, and it is not a would-clear (local null/empty + PK
   /// populated). Decides whether to push AND gates the payload so one edit
-  /// can't null-clear unrelated PK-only fields (audit H1); clears never
-  /// propagate from auto-push. Keys MUST match
+  /// can't null-clear unrelated PK-only fields (audit H1). The exception is a
+  /// pronouns, description or birthday value [baselines] shows was agreed on and
+  /// then emptied in Prism. Keys MUST match
   /// `PkPushService._memberToPayload`.
   Set<String> _pushableFields(
     domain.Member local,
     PKMember pk,
     PkFieldSyncConfig config,
     PkSyncDirection direction,
+    PkProfileBaselines? baselines,
   ) {
+    bool cleared(PkBaselineField field) =>
+        baselines?.isClearedLocally(field, local, pk) ?? false;
     final fields = <String>{};
     if (_pushField(config.name, direction)) {
       final localName = _normalizeText(local.name);
@@ -558,21 +576,25 @@ class PkBidirectionalService {
     if (_pushField(config.pronouns, direction)) {
       final localPn = _normalizeText(local.pronouns);
       final pkPn = _normalizeText(pk.pronouns);
-      if (localPn != pkPn && !_wouldClear(localPn, pkPn)) {
+      if (localPn != pkPn &&
+          (!_wouldClear(localPn, pkPn) || cleared(PkBaselineField.pronouns))) {
         fields.add('pronouns');
       }
     }
     if (_pushField(config.description, direction)) {
       final localBio = _normalizeText(local.bio);
       final pkBio = _normalizeText(pk.description);
-      if (localBio != pkBio && !_wouldClear(localBio, pkBio)) {
+      if (localBio != pkBio &&
+          (!_wouldClear(localBio, pkBio) ||
+              cleared(PkBaselineField.description))) {
         fields.add('description');
       }
     }
     if (_pushField(config.birthday, direction)) {
       final localBd = _normalizeBirthday(local.birthday);
       final pkBd = _normalizeBirthday(pk.birthday);
-      if (localBd != pkBd && !_wouldClear(localBd, pkBd)) {
+      if (localBd != pkBd &&
+          (!_wouldClear(localBd, pkBd) || cleared(PkBaselineField.birthday))) {
         fields.add('birthday');
       }
     }

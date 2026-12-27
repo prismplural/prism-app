@@ -125,6 +125,7 @@ void main() {
             return _json({'id': 'sys1', 'name': 'Test'});
           }
           if (path.endsWith('/systems/@me/members')) return _json([pk]);
+          if (path.endsWith('/members/aaaaa')) return _json(pk);
           if (path.endsWith('/systems/@me/fronters')) {
             return http.Response('', 204);
           }
@@ -264,29 +265,34 @@ void main() {
     },
   );
 
-  test('text too long for PluralKit is never replaced by its old text', () async {
-    for (final autoPush in [false, true]) {
-      pk = {...pk, 'description': 'Short', 'pronouns': 'she/her'};
-      if (!autoPush) await seedLocal();
-      if (autoPush) await editLocal(bio: 'Short');
-      await service.importMembersOnly();
-      final long = 'x' * 1500;
-      await editLocal(bio: long);
-      if (autoPush) {
+  test(
+    'text too long for PluralKit is never replaced by its old text',
+    () async {
+      for (final autoPush in [false, true]) {
+        pk = {...pk, 'description': 'Short', 'pronouns': 'she/her'};
+        if (!autoPush) await seedLocal();
+        if (autoPush) await editLocal(bio: 'Short');
+        await service.importMembersOnly();
+        final long = 'x' * 1500;
+        await editLocal(bio: long);
+        if (autoPush) {
+          await connect(PkSyncDirection.bidirectional);
+          await editLocal(name: 'Alicia');
+          await service.pushMemberUpdate(
+            (await members.getMemberById('local-alice'))!,
+          );
+        }
         await connect(PkSyncDirection.bidirectional);
-        await editLocal(name: 'Alicia');
-        await service.pushMemberUpdate(
-          (await members.getMemberById('local-alice'))!,
-        );
+        for (var i = 0; i < 2; i++) {
+          await service.syncRecentData(
+            direction: PkSyncDirection.bidirectional,
+          );
+        }
+        expect((await row()).bio, long, reason: 'autoPush=$autoPush');
+        expect(pk['description'], 'Short');
       }
-      await connect(PkSyncDirection.bidirectional);
-      for (var i = 0; i < 2; i++) {
-        await service.syncRecentData(direction: PkSyncDirection.bidirectional);
-      }
-      expect((await row()).bio, long, reason: 'autoPush=$autoPush');
-      expect(pk['description'], 'Short');
-    }
-  });
+    },
+  );
 
   test('a failed local write does not count as agreement', () async {
     pk = {...pk, 'description': 'Old'};
@@ -352,5 +358,127 @@ void main() {
     await service.importMembersOnly();
     await sync(PkSyncDirection.pushOnly);
     expect(pk['description'], 'Prism bio');
+  });
+
+  Future<void> clearLocal({bool text = true, bool color = false}) async {
+    final member = (await members.getMemberById('local-alice'))!;
+    await members.updateMember(
+      member.copyWith(
+        bio: text ? null : member.bio,
+        pronouns: text ? null : member.pronouns,
+        birthday: text ? null : member.birthday,
+        customColorEnabled: !color && member.customColorEnabled,
+      ),
+    );
+  }
+
+  const agreed = {
+    'description': 'Shared bio',
+    'pronouns': 'she/her',
+    'birthday': '2001-02-03',
+    'color': 'ff00aa',
+  };
+  const emptied = {'description': null, 'pronouns': null, 'birthday': null};
+
+  for (final direction in [
+    PkSyncDirection.bidirectional,
+    PkSyncDirection.pushOnly,
+  ]) {
+    test('fields cleared in Prism are cleared on PluralKit '
+        '(${direction.name})', () async {
+      pk = {...pk, ...agreed};
+      await seedLocal();
+      await service.importMembersOnly();
+      await clearLocal();
+
+      await sync(direction);
+      expect(patches, [emptied]);
+      expect(pk['color'], 'ff00aa');
+
+      await sync(direction);
+      expect(patches, hasLength(1), reason: 'the clear is sent once');
+      expect((await row()).bio, isNull);
+      expect((await row()).pronouns, isNull);
+      expect((await row()).birthday, isNull);
+    });
+  }
+
+  test('clearing a field reaches PluralKit straight after the edit', () async {
+    pk = {...pk, ...agreed};
+    await seedLocal();
+    await service.importMembersOnly();
+    await connect(PkSyncDirection.bidirectional);
+    await clearLocal();
+    await service.pushMemberUpdate(
+      (await members.getMemberById('local-alice'))!,
+    );
+    expect(patches.single, containsPair('pronouns', null));
+    expect(pk['description'], isNull);
+
+    // Filling it in on PluralKit afterwards is a new value, so it comes over.
+    pk = {...pk, 'pronouns': 'they/them'};
+    await sync(PkSyncDirection.bidirectional);
+    expect((await row()).pronouns, 'they/them');
+    expect((await row()).bio, isNull);
+  });
+
+  test('a clear never erases a value PluralKit changed meanwhile', () async {
+    for (final autoPush in [false, true]) {
+      pk = {...pk, ...agreed};
+      if (!autoPush) await seedLocal();
+      await service.importMembersOnly();
+      await connect(PkSyncDirection.bidirectional);
+      await clearLocal();
+      pk = {...pk, 'pronouns': 'they/them'};
+      if (autoPush) {
+        await service.pushMemberUpdate(
+          (await members.getMemberById('local-alice'))!,
+        );
+        expect(pk['pronouns'], 'they/them');
+      }
+      await sync(PkSyncDirection.bidirectional);
+      await sync(PkSyncDirection.bidirectional);
+      expect(pk['pronouns'], 'they/them', reason: 'autoPush=$autoPush');
+      expect((await row()).pronouns, 'they/them');
+      expect(pk['description'], isNull);
+      await clearLocal();
+      await sync(PkSyncDirection.bidirectional);
+    }
+  });
+
+  test('a field Prism never had a value for is filled, not cleared', () async {
+    await seedLocal();
+    pk = {...pk, ...agreed};
+    await sync(PkSyncDirection.bidirectional);
+    expect(patches.where((p) => p.containsValue(null)), isEmpty);
+    expect((await row()).bio, 'Shared bio');
+  });
+
+  test(
+    'pull-only sync leaves a cleared field empty until PK changes',
+    () async {
+      pk = {...pk, ...agreed};
+      await seedLocal();
+      await service.importMembersOnly();
+      await clearLocal();
+      await sync(PkSyncDirection.pullOnly);
+      expect((await row()).bio, isNull);
+      expect(patches, isEmpty);
+
+      pk = {...pk, 'description': 'New on PK'};
+      await sync(PkSyncDirection.pullOnly);
+      expect((await row()).bio, 'New on PK');
+    },
+  );
+
+  test('a colour turned off in Prism stays off and stays on PK', () async {
+    pk = {...pk, ...agreed};
+    await seedLocal();
+    await service.importMembersOnly();
+    await clearLocal(text: false, color: true);
+    await sync(PkSyncDirection.bidirectional);
+    await sync(PkSyncDirection.bidirectional);
+    expect((await row()).customColorEnabled, isFalse);
+    expect(pk['color'], 'ff00aa');
   });
 }

@@ -131,6 +131,9 @@ class PkPushService {
   ///
   /// Returns the PK 5-character member ID (existing or newly created).
   ///
+  /// [clearFields] are [allowedFields] keys the user emptied in Prism; only
+  /// these may be sent as an explicit null to empty them on PluralKit.
+  ///
   /// [onFieldSkipped] is invoked once per field dropped (PATCH) or truncated
   /// (POST `name`) by client-side cap validation.
   Future<String> pushMember(
@@ -139,6 +142,7 @@ class PkPushService {
     PKMember? pkMember,
     bool includeProxyTags = true,
     Set<String>? allowedFields,
+    Set<String> clearFields = const {},
     void Function(String pkField, String reason)? onFieldSkipped,
   }) async => (await pushMemberFull(
     member,
@@ -146,6 +150,7 @@ class PkPushService {
     pkMember: pkMember,
     includeProxyTags: includeProxyTags,
     allowedFields: allowedFields,
+    clearFields: clearFields,
     onFieldSkipped: onFieldSkipped,
   )).id;
 
@@ -157,6 +162,7 @@ class PkPushService {
     PKMember? pkMember,
     bool includeProxyTags = true,
     Set<String>? allowedFields,
+    Set<String> clearFields = const {},
     void Function(String pkField, String reason)? onFieldSkipped,
   }) async {
     final pkId = member.pluralkitId?.trim();
@@ -168,6 +174,7 @@ class PkPushService {
         isPatch: true,
         includeProxyTags: includeProxyTags,
         allowedFields: allowedFields,
+        clearFields: clearFields,
         onFieldSkipped: onFieldSkipped,
       );
       // PK rejects an empty PATCH body with 400. With a PK snapshot in hand
@@ -241,8 +248,8 @@ class PkPushService {
   /// Skips avatar (blob-to-URL conversion not supported by PK API).
   ///
   /// Field gating (PATCH only): with [allowedFields], only listed keys appear
-  /// and explicit nulls are NEVER emitted (field clears do not propagate from
-  /// this path); when null, every local non-null field is included via
+  /// and an explicit null is emitted only for keys also in [clearFields]; when
+  /// [allowedFields] is null, every local non-null field is included via
   /// [_setOrClear]. POST omits nulls and ignores [allowedFields]. Cap
   /// validation drops over-[PkFieldLimits] fields (PATCH) or truncates the
   /// required `name` (POST), surfacing each via [onFieldSkipped].
@@ -252,6 +259,7 @@ class PkPushService {
     required bool isPatch,
     required bool includeProxyTags,
     Set<String>? allowedFields,
+    Set<String> clearFields = const {},
     void Function(String pkField, String reason)? onFieldSkipped,
   }) {
     final data = <String, dynamic>{};
@@ -290,6 +298,7 @@ class PkPushService {
         remote: pkMember?.pronouns,
         isPatch: isPatch,
         gated: gated,
+        clear: clearFields.contains('pronouns'),
       );
     }
     if (include('description')) {
@@ -300,6 +309,7 @@ class PkPushService {
         remote: pkMember?.description,
         isPatch: isPatch,
         gated: gated,
+        clear: clearFields.contains('description'),
       );
     }
     if (include('birthday')) {
@@ -310,6 +320,7 @@ class PkPushService {
         remote: pkMember?.birthday,
         isPatch: isPatch,
         gated: gated,
+        clear: clearFields.contains('birthday'),
       );
     }
 
@@ -375,6 +386,7 @@ class PkPushService {
 
   /// Helper: write [key] to [data] using null-clearing semantics.
   ///
+  /// - [clear]: the user emptied this field; set to explicit `null`.
   /// - Local non-null: always set.
   /// - Local null, remote non-null, PATCH, NOT gated: set to explicit `null`
   ///   to clear PK.
@@ -390,7 +402,12 @@ class PkPushService {
     required String? remote,
     required bool isPatch,
     bool gated = false,
+    bool clear = false,
   }) {
+    if (clear) {
+      data[key] = null;
+      return;
+    }
     if (local != null) {
       data[key] = local;
       return;

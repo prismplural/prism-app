@@ -6182,6 +6182,30 @@ class PluralKitSyncService {
       }
     }
 
+    // A field emptied in Prism is emptied on PluralKit too, but only while it
+    // still holds the value both sides agreed on. This path has no snapshot, so
+    // read the member first; if that fails, the next full sync sends the clear.
+    final clearFields = <String>{};
+    final maybeCleared = [
+      for (final field in PkBaselineField.values)
+        if (field != PkBaselineField.color &&
+            allowedFields.contains(field.key) &&
+            baselines.mayBeClearedLocally(field, member))
+          field,
+    ];
+    if (maybeCleared.isNotEmpty) {
+      try {
+        final pk = await client.getMember(member.pluralkitId!);
+        for (final field in maybeCleared) {
+          if (baselines.isClearedLocally(field, member, pk)) {
+            clearFields.add(field.key);
+          }
+        }
+      } catch (e) {
+        debugPrint('[PK_PUSH] could not check cleared fields: $e');
+      }
+    }
+
     // Every relevant field is pull-only (or sync disabled): nothing to push.
     // Skip without a network call — the gated payload would be `{}`, which PK
     // rejects with 400, and the empty-payload guard in `pushMemberFull` only
@@ -6193,6 +6217,7 @@ class PluralKitSyncService {
     // allowed fields are all unset (e.g. color toggled OFF on an otherwise
     // empty member) would also produce `{}` -> spurious PK 400.
     final hasAnyPushableValue =
+        clearFields.isNotEmpty ||
         (allowedFields.contains('name') && _hasText(member.name)) ||
         (allowedFields.contains('display_name') &&
             _hasText(member.pluralkitDisplayName)) ||
@@ -6214,8 +6239,13 @@ class PluralKitSyncService {
         // never include them on the auto-push PATCH.
         includeProxyTags: false,
         allowedFields: allowedFields,
+        clearFields: clearFields,
       );
-      baselines.recordPushed(member, allowedFields.difference(dropped));
+      baselines.recordPushed(
+        member,
+        allowedFields.difference(dropped),
+        clearedKeys: clearFields,
+      );
       await _syncDao.saveProfileBaselines(baselines);
       return true;
     } on PkStaleLinkException {

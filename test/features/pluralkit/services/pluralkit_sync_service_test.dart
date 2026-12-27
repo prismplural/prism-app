@@ -4789,6 +4789,7 @@ class _CountingPushService extends PkPushService {
     PKMember? pkMember,
     bool includeProxyTags = true,
     Set<String>? allowedFields,
+    Set<String> clearFields = const {},
     void Function(String pkField, String reason)? onFieldSkipped,
   }) async {
     pushMemberCallCount++;
@@ -4816,6 +4817,7 @@ class _RecordingPushService extends PkPushService {
     PKMember? pkMember,
     bool includeProxyTags = true,
     Set<String>? allowedFields,
+    Set<String> clearFields = const {},
     void Function(String pkField, String reason)? onFieldSkipped,
   }) async {
     calls.add((

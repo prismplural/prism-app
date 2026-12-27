@@ -2867,6 +2867,7 @@ class _StaleLinkOnPushService extends PkPushService {
     PKMember? pkMember,
     bool includeProxyTags = true,
     Set<String>? allowedFields,
+    Set<String> clearFields = const {},
     void Function(String pkField, String reason)? onFieldSkipped,
   }) async {
     throw PkStaleLinkException(
