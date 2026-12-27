@@ -757,6 +757,24 @@ Future<Json> qualifyForeignFixture(ForeignFixtureCase fixture) async {
             record.cast<String, dynamic>();
       }
     }
+    // An avatar or banner may point to Prism's own copy instead of the
+    // producer's file, as long as the export has that image.
+    final exportedAssets = _byId(
+      PluralPortMapper.rows(export1.envelope, 'assets'),
+    );
+    Json withAdoptedImages(String path, Json row, Json exported, Json shown) {
+      if (path != 'members' && path != 'groups') return row;
+      bool hasImage(dynamic id) =>
+          exportedAssets[id] != null &&
+          export1.assetBytes(exportedAssets[id]!) != null;
+      return {
+        ...row,
+        for (final field in ['avatar_asset_id', 'banner_asset_id'])
+          if (row[field] != null && hasImage(exported[field]))
+            field: shown[field],
+      };
+    }
+
     final recordMismatches = <String>[];
     final missingRecords = <String>[];
     final extraRecords = <String>[];
@@ -811,10 +829,11 @@ Future<Json> qualifyForeignFixture(ForeignFixtureCase fixture) async {
         final id = nativeId(path, row['id']);
         final exportedRow = exported[id];
         if (exportedRow == null) continue;
-        final expected = _contentCanonical(row);
-        final actual = _contentCanonical(
-          projectExportRecord(path, exportedRow),
+        final projected = projectExportRecord(path, exportedRow);
+        final expected = _contentCanonical(
+          withAdoptedImages(path, row, exportedRow, projected),
         );
+        final actual = _contentCanonical(projected);
         if (expected != actual) recordMismatches.add('$path/${row['id']}');
       }
     }
@@ -1462,10 +1481,23 @@ Future<Json> qualifyForeignFixture(ForeignFixtureCase fixture) async {
     );
 
     // -- Bundle files and decrypted media ---------------------------------
+    // Originals of images Prism stores itself may be replaced by its own copy.
+    final adoptedImages = {
+      for (final path in ['members', 'groups', 'systems'])
+        for (final row in sourceRows[path] ?? const <Json>[])
+          for (final id in [
+            row['avatar_asset_id'],
+            row['banner_asset_id'],
+            ((row['extensions'] as Map?)?['prism']
+                as Map?)?['pk_banner_asset_id'],
+          ])
+            ?sourceAssetById[id]?['bundle_path'],
+    };
     final fileMismatches = <String>[];
     for (final entry in sourceFiles.entries) {
       for (final bundle in [export1, export2]) {
         final bytes = bundle.files[entry.key];
+        if (bytes == null && adoptedImages.contains(entry.key)) continue;
         if (bytes == null || _sha256Hex(bytes) != sourceFileHashes[entry.key]) {
           fileMismatches.add(entry.key);
         }
@@ -1479,7 +1511,7 @@ Future<Json> qualifyForeignFixture(ForeignFixtureCase fixture) async {
     check(
       'bundle_files_preserved',
       fileMismatches.isEmpty,
-      'Every foreign bundle file survives both re-exports with identical bytes.',
+      'Every foreign bundle file survives both re-exports with identical bytes, except avatars and banners Prism stores itself.',
       {
         'source_files': sourceFiles.keys.toList(),
         'extra_files': extraFiles.toList(),
@@ -1534,7 +1566,7 @@ Future<Json> qualifyForeignFixture(ForeignFixtureCase fixture) async {
           'native_sha256': _sha256Hex(firstBytes),
           'native_size_bytes': firstBytes.length,
           'note':
-              'Prism normalizes member avatars to a bounded JPEG/PNG on write. The bundle keeps the producer bytes exactly.',
+              'Prism normalizes member avatars to a bounded JPEG/PNG on write, and exports carry that copy.',
         });
       }
     }
@@ -1944,7 +1976,7 @@ Future<Json> qualifyForeignFixture(ForeignFixtureCase fixture) async {
         'observed':
             '${avatarTransformations.length} member avatars are re-encoded by Prism\'s bounded avatar normalizer on import.',
         'effect':
-            'The native member row holds normalized image bytes while the bundle keeps the producer\'s exact file bytes. Decrypted chat/media attachments are unaffected.',
+            'The native member row and later exports hold normalized image bytes instead of the producer\'s file. Decrypted chat/media attachments are unaffected.',
         'transformations': avatarTransformations,
       });
     }
@@ -1955,7 +1987,7 @@ Future<Json> qualifyForeignFixture(ForeignFixtureCase fixture) async {
         'observed':
             'A repeated import of the same archive leaves native rows unchanged but changes the next re-export.',
         'effect':
-            'The repeated export reprojects records from normalized native rows, truncates sub-second timestamps and attaches Prism native snapshots. The original bundle file bytes are still retained.',
+            'The repeated export reprojects records from normalized native rows, truncates sub-second timestamps and attaches Prism native snapshots. Bundle files other than imported avatars and banners are still retained.',
         'changed': repeatExportDiffer,
       });
     }

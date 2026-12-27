@@ -19,6 +19,7 @@ import 'package:prism_plurality/domain/preferences/preference_entity_id.dart';
 import 'pluralport_bundle.dart';
 import 'pluralport_exporter.dart';
 import 'pluralport_mapper.dart';
+import 'pluralport_imported_images.dart';
 import 'pluralport_preservation.dart';
 
 /// Recovered bytes; an empty [mimeType] requests content sniffing.
@@ -490,9 +491,49 @@ class PluralPortService {
         }
         archive['warnings'] = plan.warnings;
         archive['imported_at'] = DateTime.now().toUtc().toIso8601String();
-        await PluralPortPreservation(db).retain(archive);
+        await _replaceArchive(
+          archive,
+          current: current,
+          existingIds: existingIds,
+          wroteSystemProfile: importSystemProfile,
+        );
       },
     );
+  }
+
+  /// Keep [archive] in place of the copies earlier imports of the same origin
+  /// left behind. Export only ever reads the newest one.
+  Future<void> _replaceArchive(
+    Json archive, {
+    required Json current,
+    required Set<String> existingIds,
+    required bool wroteSystemProfile,
+  }) async {
+    final preservation = PluralPortPreservation(db);
+    final superseded = {
+      for (final entry in (await preservation.documentsById()).entries)
+        if (entry.value['kind'] == 'import' &&
+            entry.value['namespace'] == archive['namespace'])
+          entry.key: entry.value,
+    };
+    // A later file can bring back a record this one leaves out.
+    final baseline = archive['baseline'] as Map;
+    archive['previousBaseline'] = {
+      for (final entry in _recordedBaselines({
+        'pluralPortArchives': superseded.values.toList(),
+      }).entries)
+        if (!baseline.containsKey(entry.key))
+          entry.key: PluralPortImportedImages.withoutImages(entry.value),
+    };
+    PluralPortImportedImages.compact(
+      archive,
+      current: current,
+      existingIds: existingIds,
+      wroteSystemProfile: wroteSystemProfile,
+      superseded: superseded.values.toList(),
+    );
+    final kept = await preservation.retain(archive);
+    await preservation.discard(superseded.keys.where((id) => id != kept));
   }
 
   /// The native rows storage kept right after an earlier import, keyed the way
@@ -513,7 +554,10 @@ class PluralPortService {
             ),
           );
     for (final archive in archives) {
-      for (final entry in (archive['baseline'] as Map).entries) {
+      for (final entry in {
+        ...(archive['previousBaseline'] as Map? ?? const {}),
+        ...(archive['baseline'] as Map),
+      }.entries) {
         final key = entry.key;
         final row = entry.value;
         if (key is String && row is Map) {

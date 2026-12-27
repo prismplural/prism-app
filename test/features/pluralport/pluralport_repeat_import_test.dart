@@ -205,12 +205,16 @@ void main() {
       // than being rebuilt from the stored row.
       expect(member['created_at'], _created);
       expect((member['extensions'] as Map)['prism'], isNull);
-      // Re-projecting the member would mint a second, hash-named avatar asset.
+      // The original was dropped at import, so the export carries Prism's copy
+      // of the avatar and nothing else.
       final assets = PluralPortMapper.rows(bundle.envelope, 'assets');
       expect(assets, hasLength(1));
-      expect(assets.single['bundle_path'], 'assets/avatar.png');
       expect(member['avatar_asset_id'], assets.single['id']);
-      expect(bundle.files.keys, ['assets/avatar.png']);
+      expect(bundle.files.keys, [assets.single['bundle_path']]);
+      expect(
+        base64Encode(bundle.files.values.single),
+        PluralPortMapper.rows(native, 'headmates').single['profilePhotoData'],
+      );
       expect(
         PluralPortMapper.rows(
           bundle.envelope,

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:prism_sync/generated/api.dart' as ffi;
 import 'package:prism_plurality/core/database/app_database.dart';
 import 'package:prism_plurality/data/repositories/sync_record_mixin.dart';
@@ -17,7 +18,8 @@ class PluralPortPreservation with SyncRecordMixin {
   static const chunkSize = 48 * 1024;
   static const maxCharacters = 384 * 1024 * 1024;
 
-  Future<void> retain(Map<String, dynamic> document) async {
+  /// Returns the ID the document is stored under.
+  Future<String> retain(Map<String, dynamic> document) async {
     final encoded = base64Encode(utf8.encode(jsonEncode(document)));
     if (encoded.length > maxCharacters) {
       throw const FormatException(
@@ -53,6 +55,7 @@ class PluralPortPreservation with SyncRecordMixin {
         );
       }
     });
+    return digest;
   }
 
   static Map<String, dynamic> fields(
@@ -70,7 +73,35 @@ class PluralPortPreservation with SyncRecordMixin {
     };
   }
 
-  Future<List<Map<String, dynamic>>> documents() async {
+  /// Remove documents a newer one replaces, here and on synced devices. The
+  /// emptied rows stay as tombstones so the same chunk can't come back.
+  Future<void> discard(Iterable<String> documentIds) async {
+    final ids = documentIds.toList();
+    if (ids.isEmpty) return;
+    await runSyncedWrite(() async {
+      final table = db.pluralPortUnsupported;
+      final chunks =
+          await (db.selectOnly(table)
+                ..addColumns([table.id])
+                ..where(
+                  table.documentId.isIn(ids) & table.isDeleted.equals(false),
+                ))
+              .map((row) => row.read(table.id)!)
+              .get();
+      await (db.update(table)..where((t) => t.documentId.isIn(ids))).write(
+        const PluralPortUnsupportedCompanion(
+          payload: Value(''),
+          isDeleted: Value(true),
+        ),
+      );
+      await syncRecordDeleteMulti('plural_port_unsupported', chunks);
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> documents() async =>
+      (await documentsById()).values.toList();
+
+  Future<Map<String, Map<String, dynamic>>> documentsById() async {
     final rows = await (db.select(
       db.pluralPortUnsupported,
     )..where((t) => t.isDeleted.equals(false))).get();
@@ -78,7 +109,7 @@ class PluralPortPreservation with SyncRecordMixin {
     for (final row in rows) {
       groups.putIfAbsent(row.documentId, () => []).add(row);
     }
-    final documents = <Map<String, dynamic>>[];
+    final documents = <String, Map<String, dynamic>>{};
     for (final entry in groups.entries) {
       final chunks = entry.value
         ..sort((a, b) => a.chunkIndex.compareTo(b.chunkIndex));
@@ -103,9 +134,9 @@ class PluralPortPreservation with SyncRecordMixin {
           'Preserved PluralPort data failed its integrity check.',
         );
       }
-      documents.add(
-        jsonDecode(utf8.decode(base64Decode(payload))) as Map<String, dynamic>,
-      );
+      documents[entry.key] =
+          jsonDecode(utf8.decode(base64Decode(payload)))
+              as Map<String, dynamic>;
     }
     return documents;
   }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import 'pluralport_bundle.dart';
+import 'pluralport_imported_images.dart';
 import 'pluralport_mapper.dart';
 
 /// Exports current app rows, overlaying edits on retained source records.
@@ -201,6 +202,16 @@ class PluralPortExporter {
         return definition is Map ? definition.cast<String, dynamic>() : null;
       }
 
+      // Images whose originals the import dropped: always export the live one.
+      final droppedImages = (archive['droppedImages'] as List? ?? const [])
+          .toSet();
+      Map<String, String> droppedImagesOf(String path, String key) => {
+        for (final field
+            in (PluralPortImportedImages.fields[path] ?? const {}).entries)
+          if (droppedImages.contains('$key/${field.value}'))
+            field.key: field.value,
+      };
+
       final sourceValues = PluralPortMapper.rows(
         envelope,
         'custom_field_values',
@@ -228,8 +239,16 @@ class PluralPortExporter {
           final unchanged =
               survivors.length == linked.length &&
               survivors.every((id) {
-                final before = baseline['${entry.value}/$id'] as Map;
-                return !changed(before.cast<String, dynamic>(), live[id]!);
+                final key = '${entry.value}/$id';
+                final before = baseline[key] as Map;
+                final images = droppedImagesOf(entry.key, key).values;
+                return !changed(
+                  before.cast<String, dynamic>(),
+                  images.isEmpty
+                      ? live[id]!
+                      : ({...live[id]!}
+                          ..removeWhere((k, _) => images.contains(k))),
+                );
               }) &&
               // Choice IDs are projected through their field definition. A
               // definition edit can change a value's portable label or shape
@@ -237,6 +256,18 @@ class PluralPortExporter {
               (entry.key != 'custom_field_values' ||
                   !survivors.any(valueDependsOnEditedDefinition));
           if (unchanged) {
+            for (final id in survivors) {
+              for (final image in droppedImagesOf(
+                entry.key,
+                '${entry.value}/$id',
+              ).entries) {
+                PluralPortImportedImages.setReference(
+                  source,
+                  image.key,
+                  _image(live[id]![image.value]),
+                );
+              }
+            }
             updated.add(source);
             continue;
           }
