@@ -68,20 +68,7 @@ const _keptByCategoryResets = <String, String>{
 
 /// KNOWN GAPS: tables the category resets leave alone although a reset that
 /// does run removes the rows they describe. Not decisions; candidates to fix.
-const _knownGapTables = <String, String>{
-  'sp_id_map':
-      'member reset deletes members but keeps Simply Plural id mappings that '
-      'point at them (see also the prism_id column gap below)',
-  'pk_group_entry_deferred_sync_ops':
-      'member reset deletes member_group_entries, and sync disconnect clears '
-      'the outbox, but deferred ops for those entries survive both',
-  'upload_queue_entries':
-      'chat reset deletes media_attachments but queued upload ciphertext for '
-      'the same media stays; sync disconnect does not clear it either',
-  'missing_media':
-      'chat reset deletes media_attachments but pending re-fetch rows for the '
-      'same media stay',
-};
+const _knownGapTables = <String, String>{};
 
 // ── Member reference columns ───────────────────────────────────────────────
 
@@ -114,13 +101,7 @@ const _notLocalMemberRefs = <(String, String), String>{
 
 /// KNOWN GAPS: member references `_resetMembers` leaves pointing at deleted
 /// members. Not decisions; candidates to fix.
-const _knownGapMemberRefs = <(String, String), String>{
-  ('fronting_sessions', 'co_fronter_ids'):
-      'legacy JSON list of local member ids; member reset rewrites member_id '
-      'but leaves this column',
-  ('sp_id_map', 'prism_id'):
-      'Simply Plural member mappings keep the deleted member ids',
-};
+const _knownGapMemberRefs = <(String, String), String>{};
 
 void main() {
   late AppDatabase db;

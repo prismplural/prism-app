@@ -2423,6 +2423,111 @@ void main() {
   //      runs _resetMembers, and asserts that the column value was either
   //      deleted, nulled, or re-attributed to the Unknown sentinel.
 
+  group('resets clear rows that describe deleted data', () {
+    Future<void> seedQueues(AppDatabase db) async {
+      await db.customStatement(
+        'INSERT INTO media_attachments (id, member_id, media_id) '
+        "VALUES ('att-bio', 'member-1', 'media-bio'), "
+        "('att-chat', '', 'media-chat')",
+      );
+      for (final mediaId in ['media-bio', 'media-chat']) {
+        await db.customStatement(
+          'INSERT INTO upload_queue_entries '
+          '(media_id, content_hash, ciphertext, created_at) '
+          "VALUES (?, 'hash', x'00', 1)",
+          [mediaId],
+        );
+        await db.customStatement(
+          'INSERT INTO missing_media (media_id, first_missing_at) VALUES (?, 1)',
+          [mediaId],
+        );
+      }
+    }
+
+    Future<void> seedDeferredOp(AppDatabase db) => db.customStatement(
+      'INSERT INTO pk_group_entry_deferred_sync_ops '
+      '(id, entity_type, entity_id, fields_json, reason, created_at) '
+      "VALUES ('member_group_entries:e1', 'member_group_entries', 'e1', "
+      "'{}', 'waiting', 1)",
+    );
+
+    Future<List<String>> column(AppDatabase db, String sql) async => [
+      for (final row in await db.customSelect(sql).get())
+        row.data.values.single as String,
+    ];
+
+    test('members reset drops mappings, deferred ops, co-fronter lists and '
+        'queued bio media', () async {
+      final harness = await _ResetHarness.create();
+      addTearDown(harness.dispose);
+      await harness.seedAllData();
+      final db = harness.db;
+
+      await db.customStatement(
+        'INSERT INTO sp_id_map (sp_id, entity_type, prism_id) VALUES '
+        "('sp-member', 'member', 'member-1'), "
+        "('sp-channel', 'channel', 'conv-1')",
+      );
+      await db.customStatement(
+        "UPDATE fronting_sessions SET co_fronter_ids = '[\"member-1\"]'",
+      );
+      await seedDeferredOp(db);
+      await seedQueues(db);
+
+      await harness.reset(ResetCategory.members);
+
+      final reopened = await harness.reopenDatabase();
+      addTearDown(reopened.close);
+
+      // Only the member mapping goes: other entity types keep their ids so a
+      // later import stays idempotent.
+      expect(await column(reopened, 'SELECT entity_type FROM sp_id_map'), [
+        'channel',
+      ]);
+      expect(await _countRows(reopened, 'pk_group_entry_deferred_sync_ops'), 0);
+      expect(
+        await column(
+          reopened,
+          'SELECT DISTINCT co_fronter_ids FROM fronting_sessions',
+        ),
+        ['[]'],
+      );
+      // Chat media has no member and is left to the chat reset.
+      for (final table in ['upload_queue_entries', 'missing_media']) {
+        final left = await column(reopened, 'SELECT media_id FROM $table');
+        expect(left, contains('media-chat'), reason: table);
+        expect(left, isNot(contains('media-bio')), reason: table);
+      }
+    });
+
+    test('chat reset drops queued uploads and re-fetch requests', () async {
+      final harness = await _ResetHarness.create();
+      addTearDown(harness.dispose);
+      await harness.seedAllData();
+      await seedQueues(harness.db);
+
+      await harness.reset(ResetCategory.chat);
+
+      final reopened = await harness.reopenDatabase();
+      addTearDown(reopened.close);
+      expect(await _countRows(reopened, 'upload_queue_entries'), 0);
+      expect(await _countRows(reopened, 'missing_media'), 0);
+    });
+
+    test('sync reset drops deferred group-entry changes', () async {
+      final harness = await _ResetHarness.create();
+      addTearDown(harness.dispose);
+      await harness.seedAllData();
+      await seedDeferredOp(harness.db);
+
+      await harness.reset(ResetCategory.sync);
+
+      final reopened = await harness.reopenDatabase();
+      addTearDown(reopened.close);
+      expect(await _countRows(reopened, 'pk_group_entry_deferred_sync_ops'), 0);
+    });
+  });
+
   group('members reset orphan-reference invariants', () {
     test(
       'every member-ID column in the schema is covered by _memberRefColumns or _memberRefAllowlist',

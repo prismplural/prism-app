@@ -514,6 +514,11 @@ class ResetDataNotifier extends AsyncNotifier<void> {
         'UPDATE fronting_sessions SET member_id = ? WHERE session_type = 0',
         [unknownSentinelMemberId],
       );
+      // Legacy JSON list of local member ids. Nothing reads it any more, but
+      // it would keep naming the members deleted below.
+      await db.customStatement(
+        "UPDATE fronting_sessions SET co_fronter_ids = '[]'",
+      );
       // Scalar member references: null out so the rows survive (these features
       // don't require a member to be valid) but stop pointing at deleted ones.
       await db.customStatement(
@@ -544,6 +549,14 @@ class ResetDataNotifier extends AsyncNotifier<void> {
       await db.customStatement('DELETE FROM habit_completions');
       await db.customStatement('DELETE FROM member_board_posts');
       await db.customStatement('DELETE FROM member_group_entries');
+      // Sync changes for group entries that were waiting on a PluralKit link.
+      // Their entries are gone, so a later retry must not bring them back.
+      await db.customStatement('DELETE FROM pk_group_entry_deferred_sync_ops');
+      // Simply Plural member mappings point at the members deleted below. A
+      // later import or avatar backfill must not resolve to an id that is gone.
+      await db.customStatement(
+        "DELETE FROM sp_id_map WHERE entity_type = 'member'",
+      );
       // Identity-redirect aliases whose holder is a member die with the members
       // hard-deleted below. Drop the members-scoped aliases so a stale redirect
       // can't re-resolve a later legacy-id delete onto a same-identity
@@ -557,7 +570,16 @@ class ResetDataNotifier extends AsyncNotifier<void> {
       // Bio images are per-member child data (member_id set on creation via
       // createForBio). Delete them alongside the other member-scoped tables.
       // Chat media has an empty member_id and is preserved here — it is reset
-      // through the chat/media path instead.
+      // through the chat/media path instead. Queued uploads and re-fetch
+      // requests for those images go with them.
+      await db.customStatement(
+        'DELETE FROM upload_queue_entries WHERE media_id IN '
+        "(SELECT media_id FROM media_attachments WHERE member_id <> '')",
+      );
+      await db.customStatement(
+        'DELETE FROM missing_media WHERE media_id IN '
+        "(SELECT media_id FROM media_attachments WHERE member_id <> '')",
+      );
       await db.customStatement(
         "DELETE FROM media_attachments WHERE member_id <> ''",
       );
@@ -577,6 +599,8 @@ class ResetDataNotifier extends AsyncNotifier<void> {
       'media_attachments',
       'member_board_posts',
       'member_group_entries',
+      'missing_media',
+      'pk_group_entry_deferred_sync_ops',
       'pk_identity_sync_aliases',
       'member_profile_preference_values',
       'members',
@@ -585,7 +609,9 @@ class ResetDataNotifier extends AsyncNotifier<void> {
       'plural_kit_sync_state',
       'poll_votes',
       'reminders',
+      'sp_id_map',
       'system_settings',
+      'upload_queue_entries',
     ]);
   }
 
@@ -628,6 +654,9 @@ class ResetDataNotifier extends AsyncNotifier<void> {
       await db.customStatement('DELETE FROM chat_messages');
       await db.customStatement('DELETE FROM conversation_categories');
       await db.customStatement('DELETE FROM conversations');
+      // Every attachment row goes, so nothing is left to upload or re-fetch.
+      await db.customStatement('DELETE FROM upload_queue_entries');
+      await db.customStatement('DELETE FROM missing_media');
       await db.customStatement('DELETE FROM media_attachments');
       return captured;
     });
@@ -636,6 +665,8 @@ class ResetDataNotifier extends AsyncNotifier<void> {
       'conversation_categories',
       'conversations',
       'media_attachments',
+      'missing_media',
+      'upload_queue_entries',
     ]);
 
     // Delete orphaned on-disk encrypted media files. Best-effort: log failures,
@@ -941,6 +972,9 @@ class ResetDataNotifier extends AsyncNotifier<void> {
     // back to the never-paired local-only behavior.
     syncCredentialsPersisted.value = false;
     await ref.read(databaseProvider).syncOutboxDao.clearAll();
+    // Changes from the old sync group that were waiting on a PluralKit link
+    // must not be applied after the device has left that group.
+    await ref.read(databaseProvider).pkGroupEntryDeferredSyncOpsDao.clearAll();
 
     // 8. Reset sync-group-scoped one-time flags so a fresh pairing can run the
     // catch-up/migration passes for the new group.
