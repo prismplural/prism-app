@@ -120,12 +120,13 @@ class ReminderSchedulerService {
     }
   }
 
-  /// Fire pending front-change reminders filtered by the current fronter set.
+  /// Fire pending front-change reminders for a change of the fronter set.
   ///
-  /// A reminder with [Reminder.targetMemberId] = null fires on any switch.
+  /// A reminder with [Reminder.targetMemberId] = null fires on any change.
   /// A reminder with a target member fires only when that member (or the
-  /// custom-front-tagged member representing an SP custom front) is in
-  /// [currentFronterIds].
+  /// custom-front-tagged member representing an SP custom front) starts
+  /// fronting: in [currentFronterIds] but not in [previousFronterIds]. Someone
+  /// else joining or leaving while they stay in front is not a new front.
   ///
   /// Note: This is local-device-only. These reminders fire when THIS device
   /// observes the front change — either because it initiated the switch, or
@@ -133,10 +134,15 @@ class ReminderSchedulerService {
   /// during an iOS/Android background sync run). They will NOT fire promptly
   /// when the app is closed and a co-fronter switches on another device.
   /// The CreateReminderSheet discloses this to users.
-  Future<void> fireFrontChangeReminders(Set<String> currentFronterIds) async {
+  Future<void> fireFrontChangeReminders(
+    Set<String> currentFronterIds, {
+    required Set<String> previousFronterIds,
+  }) async {
     for (final reminder in _pendingFrontChangeReminders) {
       final target = reminder.targetMemberId;
-      if (target != null && !currentFronterIds.contains(target)) {
+      if (target != null &&
+          (!currentFronterIds.contains(target) ||
+              previousFronterIds.contains(target))) {
         continue;
       }
       final delayHours = reminder.delayHours ?? 0;
@@ -457,9 +463,14 @@ final reminderSchedulerListenerProvider = Provider<void>((ref) {
     final currentMemberIds = activeFronterMemberIds(currentSessions);
     if (_setsEqual(previousMemberIds, currentMemberIds)) return;
 
-    service.fireFrontChangeReminders(currentMemberIds).catchError((e) {
-      debugPrint('Front-change reminder fire failed (non-fatal): $e');
-    });
+    service
+        .fireFrontChangeReminders(
+          currentMemberIds,
+          previousFronterIds: previousMemberIds,
+        )
+        .catchError((e) {
+          debugPrint('Front-change reminder fire failed (non-fatal): $e');
+        });
   });
 });
 

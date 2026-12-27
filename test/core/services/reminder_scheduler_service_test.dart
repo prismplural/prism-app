@@ -606,7 +606,9 @@ void main() {
         expect(fake.pendingRequests, isNot(contains(scheduledId)));
         expect(fake.scheduleExactDailyCalls, isEmpty);
 
-        await service.fireFrontChangeReminders({'alex'});
+        await service.fireFrontChangeReminders({
+          'alex',
+        }, previousFronterIds: const {});
 
         expect(fake.showImmediateCalls, hasLength(1));
         expect(fake.immediatePayloads, [
@@ -658,7 +660,9 @@ void main() {
           message: 'old message',
         );
         await service.rescheduleAll([reminder]);
-        await service.fireFrontChangeReminders({'alex'});
+        await service.fireFrontChangeReminders({
+          'alex',
+        }, previousFronterIds: const {});
         final delayedId = fake.scheduleOneShotCalls.single.id;
         fake.resetCalls();
 
@@ -684,7 +688,9 @@ void main() {
             message: 'old message',
           ),
         ]);
-        await service.fireFrontChangeReminders({'alex'});
+        await service.fireFrontChangeReminders({
+          'alex',
+        }, previousFronterIds: const {});
         final delayedId = fake.scheduleOneShotCalls.single.id;
         fake.resetCalls();
 
@@ -701,7 +707,9 @@ void main() {
         expect(fake.pendingRequests, isNot(contains(delayedId)));
         expect(fake.scheduleOneShotCalls, isEmpty);
 
-        await service.fireFrontChangeReminders({'alex'});
+        await service.fireFrontChangeReminders({
+          'alex',
+        }, previousFronterIds: const {});
 
         expect(fake.scheduleOneShotCalls, hasLength(1));
         expect(fake.scheduleOneShotCalls.single.body, 'updated message');
@@ -759,14 +767,21 @@ void main() {
         ),
       );
 
-      await service.fireFrontChangeReminders({'alex'});
-      await service.fireFrontChangeReminders({'sam'});
-      await service.fireFrontChangeReminders(const <String>{});
+      await service.fireFrontChangeReminders({
+        'alex',
+      }, previousFronterIds: const {});
+      await service.fireFrontChangeReminders({
+        'sam',
+      }, previousFronterIds: const {});
+      await service.fireFrontChangeReminders(
+        const <String>{},
+        previousFronterIds: const {},
+      );
 
       expect(fake.showImmediateCalls, hasLength(3));
     });
 
-    test('member target fires only when that member is fronting', () async {
+    test('member target fires only when that member starts fronting', () async {
       final fake = _FakeLocalNotificationService();
       final service = ReminderSchedulerService(fake);
       await service.scheduleReminder(
@@ -776,15 +791,23 @@ void main() {
           targetMemberId: 'alex',
         ),
       );
+      var previous = <String>{};
+      Future<int> change(Set<String> current) async {
+        fake.showImmediateCalls.clear();
+        await service.fireFrontChangeReminders(
+          current,
+          previousFronterIds: previous,
+        );
+        previous = current;
+        return fake.showImmediateCalls.length;
+      }
 
-      await service.fireFrontChangeReminders({'sam'}); // not alex
-      expect(fake.showImmediateCalls, isEmpty);
-
-      await service.fireFrontChangeReminders({'alex'});
-      expect(fake.showImmediateCalls, hasLength(1));
-
-      await service.fireFrontChangeReminders({'alex', 'sam'}); // co-front
-      expect(fake.showImmediateCalls, hasLength(2));
+      expect(await change({'sam'}), 0);
+      expect(await change({'sam', 'alex'}), 1);
+      expect(await change({'alex'}), 0, reason: 'sam left, alex stayed');
+      expect(await change({'alex', 'kit'}), 0, reason: 'kit joined');
+      expect(await change({'kit'}), 0, reason: 'alex left');
+      expect(await change({'alex'}), 1, reason: 'alex came back');
     });
 
     test(
@@ -808,13 +831,17 @@ void main() {
           ),
         );
 
-        await service.fireFrontChangeReminders({'sam'});
+        await service.fireFrontChangeReminders({
+          'sam',
+        }, previousFronterIds: const {});
         // Only the null-target reminder fires.
         expect(fake.showImmediateCalls, hasLength(1));
         expect(fake.showImmediateCalls.single.$2, 'any');
 
         fake.showImmediateCalls.clear();
-        await service.fireFrontChangeReminders({'alex'});
+        await service.fireFrontChangeReminders({
+          'alex',
+        }, previousFronterIds: const {});
         // Both fire.
         expect(fake.showImmediateCalls, hasLength(2));
       },
@@ -836,7 +863,9 @@ void main() {
         );
 
         final before = DateTime.now();
-        await service.fireFrontChangeReminders({'alex'});
+        await service.fireFrontChangeReminders({
+          'alex',
+        }, previousFronterIds: const {});
         final after = DateTime.now();
 
         expect(fake.showImmediateCalls, isEmpty);
@@ -993,6 +1022,34 @@ void main() {
 
       expect(fake.showImmediateCalls, hasLength(1));
     });
+
+    test(
+      'targeted reminder stays quiet while its member keeps fronting',
+      () async {
+        await container
+            .read(reminderSchedulerServiceProvider)
+            .scheduleReminder(
+              _reminder(
+                id: 'fc-alex',
+                name: 'alex only',
+                trigger: ReminderTrigger.onFrontChange,
+                targetMemberId: 'alex',
+              ),
+            );
+        int alexCalls() =>
+            fake.showImmediateCalls.where((c) => c.$2 == 'alex only').length;
+        final alex = _session(id: 's1', memberId: 'alex');
+        final sam = _session(id: 's2', memberId: 'sam');
+
+        await attach();
+        await emit(const []);
+        await emit([alex]);
+        expect(alexCalls(), 1);
+        await emit([alex, sam]);
+        await emit([alex]);
+        expect(alexCalls(), 1);
+      },
+    );
 
     test('co-fronter removed → fires (set {alex, sam} → {alex})', () async {
       await attach();
