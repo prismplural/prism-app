@@ -86,7 +86,10 @@ class ConversationMapper {
 
   static ConversationsCompanion toCompanion(domain.Conversation model) {
     final lastReadJson = model.lastReadTimestamps.map(
-      (key, value) => MapEntry(key, value.toIso8601String()),
+      // UTC so the stored value names an instant. A local string has no
+      // offset: it is reinterpreted if the device timezone changes, and the
+      // sync adapter's bootstrap path sends this column to peers as stored.
+      (key, value) => MapEntry(key, value.toUtc().toIso8601String()),
     );
 
     return ConversationsCompanion(
