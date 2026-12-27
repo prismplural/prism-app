@@ -14,4 +14,14 @@ abstract interface class MemberProfilePreferenceRepository {
   Future<void> reset<T>(String memberId, PreferenceDefinition<T> definition);
 
   Future<void> resetAllForMember(String memberId);
+
+  /// Writes a stored value as it was exported, without a definition, so a
+  /// backup restores preferences this build has no definition for. Returns
+  /// false, writing nothing, when the member does not exist.
+  Future<bool> restoreValue({
+    required String memberId,
+    required String key,
+    required String valueType,
+    required String? valueJson,
+  });
 }

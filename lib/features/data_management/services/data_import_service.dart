@@ -13,6 +13,7 @@ import 'package:prism_plurality/core/database/app_database.dart'
         AppPreferenceValuesCompanion,
         MediaAttachmentsCompanion,
         MemberBoardPostsCompanion,
+        MemberProfilePreferenceValuesCompanion,
         MembersCompanion,
         PluralKitSyncStateCompanion;
 import 'package:prism_plurality/core/database/daos/pluralkit_sync_dao.dart';
@@ -37,6 +38,7 @@ import 'package:prism_plurality/domain/repositories/chat_message_repository.dart
 import 'package:prism_plurality/domain/repositories/conversation_repository.dart';
 import 'package:prism_plurality/domain/repositories/fronting_session_repository.dart';
 import 'package:prism_plurality/domain/repositories/habit_repository.dart';
+import 'package:prism_plurality/domain/repositories/member_profile_preference_repository.dart';
 import 'package:prism_plurality/domain/repositories/member_repository.dart';
 import 'package:prism_plurality/domain/repositories/poll_repository.dart';
 import 'package:prism_plurality/domain/repositories/system_settings_repository.dart';
@@ -77,6 +79,7 @@ class ImportPreview {
     this.mediaAttachments = 0,
     this.memberBoardPosts = 0,
     this.appPreferences = 0,
+    this.memberProfilePreferences = 0,
     this.formatVersion = '',
     this.exportDate = '',
   });
@@ -103,6 +106,7 @@ class ImportPreview {
   final int mediaAttachments;
   final int memberBoardPosts;
   final int appPreferences;
+  final int memberProfilePreferences;
   final String formatVersion;
   final String exportDate;
 
@@ -128,7 +132,8 @@ class ImportPreview {
       friends +
       mediaAttachments +
       memberBoardPosts +
-      appPreferences;
+      appPreferences +
+      memberProfilePreferences;
 }
 
 /// Result of a completed import operation.
@@ -156,6 +161,7 @@ class ImportResult {
     this.mediaAttachmentsCreated = 0,
     this.memberBoardPostsCreated = 0,
     this.appPreferencesCreated = 0,
+    this.memberProfilePreferencesCreated = 0,
     this.legacyPkShortIdsSkipped = 0,
     this.legacyCorruptCoFronterRows = const [],
     this.unknownSentinelCreated = false,
@@ -186,6 +192,7 @@ class ImportResult {
   final int mediaAttachmentsCreated;
   final int memberBoardPostsCreated;
   final int appPreferencesCreated;
+  final int memberProfilePreferencesCreated;
 
   // -- PRISM1 rescue-importer diagnostics (Phase 5D, spec §4.7) ---------
   //
@@ -239,7 +246,8 @@ class ImportResult {
       friendsCreated +
       mediaAttachmentsCreated +
       memberBoardPostsCreated +
-      appPreferencesCreated;
+      appPreferencesCreated +
+      memberProfilePreferencesCreated;
 }
 
 class DataImportService {
@@ -261,6 +269,7 @@ class DataImportService {
     required this.remindersRepository,
     required this.friendsRepository,
     this.appPreferenceRepository,
+    this.memberProfilePreferenceRepository,
     Future<Directory> Function()? appSupportDirectoryProvider,
   }) : _appSupportDirectoryProvider =
            appSupportDirectoryProvider ?? getApplicationSupportDirectory;
@@ -287,6 +296,11 @@ class DataImportService {
   /// every other imported entity). When null, rows are upserted raw and stay
   /// local until the next full sync snapshot.
   final AppPreferenceRepository? appPreferenceRepository;
+
+  /// Optional — when supplied, imported per-member profile preferences are
+  /// written through the repository so the restore emits sync ops. When null,
+  /// rows are upserted raw and stay local until the next full sync snapshot.
+  final MemberProfilePreferenceRepository? memberProfilePreferenceRepository;
   final Future<Directory> Function() _appSupportDirectoryProvider;
 
   static final _uuidRegex = RegExp(
@@ -486,6 +500,7 @@ class DataImportService {
       mediaAttachments: export.mediaAttachments.length,
       memberBoardPosts: export.memberBoardPosts.length,
       appPreferences: export.appPreferences.length,
+      memberProfilePreferences: export.memberProfilePreferences.length,
       formatVersion: export.formatVersion,
       exportDate: export.exportDate,
     );
@@ -2155,6 +2170,43 @@ class DataImportService {
           customFieldValuesCreated++;
         }
 
+        // 14b. Per-member profile preferences. Members and custom fields are
+        // in place by now. Rows for a member that is not here are skipped.
+        var memberProfilePreferencesCreated = 0;
+        for (final pref in export.memberProfilePreferences) {
+          final String id;
+          try {
+            id = PreferenceEntityId.memberProfile(pref.memberId, pref.key);
+          } on Object {
+            continue; // A key this build cannot store.
+          }
+          final repo = memberProfilePreferenceRepository;
+          if (repo != null) {
+            final written = await repo.restoreValue(
+              memberId: pref.memberId,
+              key: pref.key,
+              valueType: pref.valueType,
+              valueJson: pref.valueJson,
+            );
+            if (written) memberProfilePreferencesCreated++;
+            continue;
+          }
+          if (!await db.preferenceValuesDao.memberExists(pref.memberId)) {
+            continue;
+          }
+          await db.preferenceValuesDao.upsertMemberProfileValue(
+            MemberProfilePreferenceValuesCompanion.insert(
+              id: id,
+              memberId: pref.memberId,
+              key: pref.key,
+              valueType: pref.valueType,
+              valueJson: Value(pref.valueJson),
+              isDeleted: const Value(false),
+            ),
+          );
+          memberProfilePreferencesCreated++;
+        }
+
         // 15. Import notes
         var notesCreated = 0;
         final existingNotes = await notesRepository.watchAllNotes().first;
@@ -2479,6 +2531,7 @@ class DataImportService {
           mediaAttachmentsCreated: mediaAttachmentsCreated,
           memberBoardPostsCreated: memberBoardPostsCreated,
           appPreferencesCreated: appPreferencesCreated,
+          memberProfilePreferencesCreated: memberProfilePreferencesCreated,
           legacyPkShortIdsSkipped: legacyPkShortIdsSkipped,
           legacyCorruptCoFronterRows: List.unmodifiable(
             legacyCorruptCoFronterRows,

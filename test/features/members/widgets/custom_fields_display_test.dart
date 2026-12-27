@@ -2304,6 +2304,14 @@ class _FakeMemberProfilePreferenceRepository
   final Map<String, StreamController<Object?>> _controllers = {};
 
   @override
+  Future<bool> restoreValue({
+    required String memberId,
+    required String key,
+    required String valueType,
+    required String? valueJson,
+  }) async => false;
+
+  @override
   Future<T> get<T>(String memberId, PreferenceDefinition<T> definition) async {
     final value = _values[_id(memberId, definition)];
     if (value is T) return value;

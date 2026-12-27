@@ -335,6 +335,21 @@ class DataExportService {
             )
             .toList();
 
+    // Same shape for per-member profile preferences.
+    final v1MemberProfilePreferences =
+        (await (db.select(
+              db.memberProfilePreferenceValues,
+            )..where((t) => t.isDeleted.equals(false))).get())
+            .map(
+              (r) => V1MemberProfilePreference(
+                memberId: r.memberId,
+                key: r.key,
+                valueType: r.valueType,
+                valueJson: r.valueJson,
+              ),
+            )
+            .toList();
+
     final totalRecords =
         v1Headmates.length +
         v1Sessions.length +
@@ -357,7 +372,8 @@ class DataExportService {
         v1Friends.length +
         v1MemberBoardPosts.length +
         v1MediaAttachments.length +
-        v1AppPreferences.length;
+        v1AppPreferences.length +
+        v1MemberProfilePreferences.length;
 
     return V1Export(
       pluralPortArchives: await PluralPortPreservation(db).documents(),
@@ -389,6 +405,7 @@ class DataExportService {
       mediaAttachments: v1MediaAttachments,
       memberBoardPosts: v1MemberBoardPosts,
       appPreferences: v1AppPreferences,
+      memberProfilePreferences: v1MemberProfilePreferences,
       // Envelope-level marker for the PRISM1 rescue importer (§4.7).
       // The empty-list / null-keys problem on individual rows
       // (`coFronterIds: []`, `pkMemberIdsJson: null`) means per-row

@@ -74,6 +74,7 @@ class V1Export {
     this.mediaAttachments = const [],
     this.memberBoardPosts = const [],
     this.appPreferences = const [],
+    this.memberProfilePreferences = const [],
     this.rescueLegacyFields = false,
     this.pluralPortArchives = const [],
   });
@@ -110,6 +111,10 @@ class V1Export {
   /// registry-backed prefs that don't have dedicated `system_settings` columns,
   /// e.g. accessibility toggles and the nav-bar expanded-label style.
   final List<V1AppPreference> appPreferences;
+
+  /// Per-member profile preferences (`member_profile_preference_values` rows),
+  /// e.g. which custom-field groups a member's profile shows collapsed.
+  final List<V1MemberProfilePreference> memberProfilePreferences;
 
   /// Envelope-level marker for the PRISM1 rescue importer (§4.7).
   ///
@@ -179,6 +184,10 @@ class V1Export {
       'memberBoardPosts': memberBoardPosts.map((e) => e.toJson()).toList(),
     if (appPreferences.isNotEmpty)
       'appPreferences': appPreferences.map((e) => e.toJson()).toList(),
+    if (memberProfilePreferences.isNotEmpty)
+      'memberProfilePreferences': memberProfilePreferences
+          .map((e) => e.toJson())
+          .toList(),
     // Envelope-level rescue marker (§4.7). Only emitted when true so
     // post-migration exports stay byte-identical to pre-marker files.
     if (rescueLegacyFields) 'rescueLegacyFields': true,
@@ -367,6 +376,15 @@ class V1Export {
               ?.map((e) => V1AppPreference.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
+      memberProfilePreferences:
+          (json['memberProfilePreferences'] as List<dynamic>?)
+              ?.map(
+                (e) => V1MemberProfilePreference.fromJson(
+                  e as Map<String, dynamic>,
+                ),
+              )
+              .toList() ??
+          [],
       rescueLegacyFields: rescueLegacy,
     );
   }
@@ -395,6 +413,39 @@ class V1AppPreference {
 
   factory V1AppPreference.fromJson(Map<String, dynamic> json) =>
       V1AppPreference(
+        key: json['key'] as String,
+        valueType: json['valueType'] as String,
+        valueJson: json['valueJson'] as String?,
+      );
+}
+
+// ---------------------------------------------------------------------------
+// V1MemberProfilePreference — one `member_profile_preference_values` row
+// ---------------------------------------------------------------------------
+
+class V1MemberProfilePreference {
+  V1MemberProfilePreference({
+    required this.memberId,
+    required this.key,
+    required this.valueType,
+    this.valueJson,
+  });
+
+  final String memberId;
+  final String key;
+  final String valueType;
+  final String? valueJson;
+
+  Map<String, dynamic> toJson() => {
+    'memberId': memberId,
+    'key': key,
+    'valueType': valueType,
+    if (valueJson != null) 'valueJson': valueJson,
+  };
+
+  factory V1MemberProfilePreference.fromJson(Map<String, dynamic> json) =>
+      V1MemberProfilePreference(
+        memberId: json['memberId'] as String,
         key: json['key'] as String,
         valueType: json['valueType'] as String,
         valueJson: json['valueJson'] as String?,

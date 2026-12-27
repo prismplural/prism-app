@@ -157,6 +157,58 @@ class DriftMemberProfilePreferenceRepository
     });
   }
 
+  @override
+  Future<bool> restoreValue({
+    required String memberId,
+    required String key,
+    required String valueType,
+    required String? valueJson,
+  }) async {
+    var written = false;
+    await runSyncedWrite(() async {
+      if (!await _dao.memberExists(memberId)) return;
+
+      final id = PreferenceEntityId.memberProfile(memberId, key);
+      final existing = await _dao.getMemberProfileValue(id);
+      await _dao.upsertMemberProfileValue(
+        MemberProfilePreferenceValuesCompanion.insert(
+          id: id,
+          memberId: memberId,
+          key: key,
+          valueType: valueType,
+          valueJson: Value(valueJson),
+          isDeleted: const Value(false),
+        ),
+      );
+      final fields = _memberProfilePreferenceValueFields(
+        memberId: memberId,
+        key: key,
+        valueType: valueType,
+        valueJson: valueJson,
+        isDeleted: false,
+      );
+      if (existing == null || existing.isDeleted) {
+        await syncRecordCreate(_table, id, fields);
+      } else {
+        final changedFields = diffSyncFields(
+          _memberProfilePreferenceValueFields(
+            memberId: existing.memberId,
+            key: existing.key,
+            valueType: existing.valueType,
+            valueJson: existing.valueJson,
+            isDeleted: existing.isDeleted,
+          ),
+          fields,
+        );
+        if (changedFields.isNotEmpty) {
+          await syncRecordUpdate(_table, id, changedFields);
+        }
+      }
+      written = true;
+    });
+    return written;
+  }
+
   static Map<String, dynamic> memberProfilePreferenceValueFields({
     required String memberId,
     required String key,

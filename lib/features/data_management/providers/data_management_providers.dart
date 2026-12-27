@@ -50,5 +50,8 @@ final dataImportServiceProvider = Provider<DataImportService>((ref) {
     remindersRepository: ref.watch(remindersRepositoryProvider),
     friendsRepository: ref.watch(friendsRepositoryProvider),
     appPreferenceRepository: ref.watch(appPreferenceRepositoryProvider),
+    memberProfilePreferenceRepository: ref.watch(
+      memberProfilePreferenceRepositoryProvider,
+    ),
   );
 });

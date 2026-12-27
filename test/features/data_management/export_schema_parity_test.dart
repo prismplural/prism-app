@@ -35,6 +35,7 @@ const _exportClass = <String, String>{
   'chat_messages': 'V1Message',
   'system_settings': 'V1SystemSettings',
   'app_preference_values': 'V1AppPreference',
+  'member_profile_preference_values': 'V1MemberProfilePreference',
   'polls': 'V1Poll',
   'poll_options': 'V1PollOption',
   'poll_votes': 'V1PollVote',
@@ -63,11 +64,7 @@ const _exportedWithoutClass = <String, ({String marker, String reason})>{
 };
 
 /// KNOWN GAPS: synced entities a backup does not contain at all.
-const _knownGapEntities = <String, String>{
-  'member_profile_preference_values':
-      'per-member profile preferences are synced but not in the backup; a '
-      'restore loses them',
-};
+const _knownGapEntities = <String, String>{};
 
 /// Schema field → backup field, where the names differ.
 const _renamed = <String, Map<String, String>>{
@@ -100,6 +97,9 @@ const _notExported = <String, Map<String, String>>{
     'pairwise_secret':
         'cryptographic secret; the export omits friend secrets, as it does '
         'for shared_secret_hex',
+    'pinned_identity':
+        'only meaningful alongside the friend secrets, which are not '
+        'exported; a restored friend is re-verified when it is paired again',
   },
 };
 
@@ -113,11 +113,6 @@ const _knownGapFields = <String, Map<String, String>>{
   'member_group_entries': {
     'pk_group_uuid': 'restore loses the PluralKit identity of a membership',
     'pk_member_uuid': 'restore loses the PluralKit identity of a membership',
-  },
-  'friends': {
-    'pinned_identity':
-        'not a secret as far as this test can tell, but not exported; needs a '
-        'decision (exempt it or export it)',
   },
 };
 

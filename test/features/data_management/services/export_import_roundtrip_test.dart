@@ -11,6 +11,8 @@ import 'package:prism_plurality/data/repositories/drift_conversation_repository.
 import 'package:prism_plurality/data/repositories/drift_fronting_session_repository.dart';
 import 'package:prism_plurality/data/repositories/drift_app_preference_repository.dart';
 import 'package:prism_plurality/data/repositories/drift_habit_repository.dart';
+import 'package:prism_plurality/data/repositories/drift_member_profile_preference_repository.dart';
+import 'package:prism_plurality/features/members/providers/custom_field_group_profile_preferences.dart';
 import 'package:prism_plurality/domain/preferences/preference_registry.dart';
 import 'package:prism_plurality/data/repositories/drift_member_repository.dart';
 import 'package:prism_plurality/data/repositories/drift_poll_repository.dart';
@@ -127,6 +129,10 @@ DataImportService _makeImport(AppDatabase db) => DataImportService(
   remindersRepository: DriftRemindersRepository(db.remindersDao, null),
   friendsRepository: DriftFriendsRepository(db.friendsDao, null),
   appPreferenceRepository: DriftAppPreferenceRepository(
+    db.preferenceValuesDao,
+    null,
+  ),
+  memberProfilePreferenceRepository: DriftMemberProfilePreferenceRepository(
     db.preferenceValuesDao,
     null,
   ),
@@ -483,6 +489,53 @@ void main() {
         null,
       );
       expect(await targetPrefs.get(navBarExpandedLabelsFullPreference), isTrue);
+    });
+
+    test('member profile preferences survive export → import', () async {
+      await exportService.memberRepository.createMember(
+        Member(
+          id: 'pref-member',
+          name: 'Alice',
+          createdAt: DateTime.utc(2026, 1, 15),
+        ),
+      );
+      final definition = customFieldGroupCollapsedPreference('group-1');
+      await DriftMemberProfilePreferenceRepository(
+        sourceDb.preferenceValuesDao,
+        null,
+      ).set('pref-member', definition, true);
+
+      final export = await exportService.buildExport();
+      final json = export.toJson();
+      // A row for a member the backup does not contain must be skipped, not
+      // abort the import.
+      (json['memberProfilePreferences'] as List).add({
+        'memberId': 'missing-member',
+        'key': definition.key,
+        'valueType': 'bool',
+        'valueJson': 'true',
+      });
+      final jsonStr = const JsonEncoder().convert(json);
+      expect(importService.parsePreview(jsonStr).memberProfilePreferences, 2);
+
+      final result = await importService.importData(jsonStr);
+      expect(result.memberProfilePreferencesCreated, 1);
+
+      final target = DriftMemberProfilePreferenceRepository(
+        targetDb.preferenceValuesDao,
+        null,
+      );
+      expect(await target.get('pref-member', definition), isTrue);
+      expect(await target.get('missing-member', definition), isFalse);
+    });
+
+    test('a backup without member profile preferences still imports', () async {
+      final json = (await exportService.buildExport()).toJson();
+      expect(json.containsKey('memberProfilePreferences'), isFalse);
+      final result = await importService.importData(
+        const JsonEncoder().convert(json),
+      );
+      expect(result.memberProfilePreferencesCreated, 0);
     });
 
     test('habits and completions survive export → import', () async {
