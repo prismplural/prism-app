@@ -26,6 +26,11 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: scripts/test_fast.sh
+      - name: Test the prism_lints analyzer plugin
+        working-directory: packages/prism_lints
+        run: |
+          dart pub get
+          dart test
       # Runners use UTC, where clock-change bugs cannot show up.
       - name: Run date-sensitive tests in New York time
         env:

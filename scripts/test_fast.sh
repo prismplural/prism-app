@@ -54,6 +54,12 @@ fi
 env -u PK_TOKEN -u PK_TEST_TOKEN -u PLURALKIT_TOKEN -u PRISM_LIVE_TEST_TOKEN -u PRISM_ALLOW_LIVE_TESTS \
   flutter analyze --no-fatal-infos \
   | tee "$results_dir/fast-analyze.log"
+# The prism_lints plugin rules. `flutter analyze` exits before plugins report,
+# so they need `dart analyze`, run from the app root with no path. Warnings
+# and errors fail; infos do not.
+env -u PK_TOKEN -u PK_TEST_TOKEN -u PLURALKIT_TOKEN -u PRISM_LIVE_TEST_TOKEN -u PRISM_ALLOW_LIVE_TESTS \
+  dart analyze \
+  | tee "$results_dir/fast-plugin-analyze.log"
 env -u PK_TOKEN -u PK_TEST_TOKEN -u PLURALKIT_TOKEN -u PRISM_LIVE_TEST_TOKEN -u PRISM_ALLOW_LIVE_TESTS \
   flutter test ${test_concurrency:+--concurrency="$test_concurrency"} "${tests[@]}" \
     --exclude-tags='integration || slow || fixture-gen || benchmark || golden' \
