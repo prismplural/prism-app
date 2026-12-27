@@ -4,6 +4,13 @@ analyzer:
   exclude:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
+  # Warnings fail scripts/test_fast.sh; infos do not. These lints each match a
+  # class of bug this app has shipped, so they are promoted from info.
+  errors:
+    unawaited_futures: warning
+    cancel_subscriptions: warning
+    close_sinks: warning
+    use_build_context_synchronously: warning
 
 linter:
   rules:

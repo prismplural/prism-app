@@ -48,9 +48,11 @@ if ((${#tests[@]} == 0)); then
   exit 1
 fi
 
-# Retain existing diagnostics without making baseline warnings fatal.
+# Analyzer errors and warnings fail the lane. Infos are reported but not fatal;
+# the lints that have caught real bugs are promoted to warnings in
+# analysis_options.yaml so they block too.
 env -u PK_TOKEN -u PK_TEST_TOKEN -u PLURALKIT_TOKEN -u PRISM_LIVE_TEST_TOKEN -u PRISM_ALLOW_LIVE_TESTS \
-  flutter analyze --no-fatal-infos --no-fatal-warnings \
+  flutter analyze --no-fatal-infos \
   | tee "$results_dir/fast-analyze.log"
 env -u PK_TOKEN -u PK_TEST_TOKEN -u PLURALKIT_TOKEN -u PRISM_LIVE_TEST_TOKEN -u PRISM_ALLOW_LIVE_TESTS \
   flutter test ${test_concurrency:+--concurrency="$test_concurrency"} "${tests[@]}" \

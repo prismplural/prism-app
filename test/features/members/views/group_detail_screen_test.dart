@@ -582,7 +582,7 @@ void main() {
       await tester.pumpAndSettle();
       final title = AppLocalizations.of(
         tester.element(find.byType(GroupDetailScreen)),
-      )!.memberGroupAllInactiveHiddenTitle;
+      ).memberGroupAllInactiveHiddenTitle;
       expect(find.text(title), findsOneWidget);
       changes.add([first, second]);
       for (var frame = 0; frame < 4; frame++) {
