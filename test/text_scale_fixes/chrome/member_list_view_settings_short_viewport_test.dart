@@ -81,7 +81,7 @@ Widget _host(_SheetProbe probe) {
                       PrismSheetTopBar(
                         title: AppLocalizations.of(
                           context,
-                        )!.memberListViewSettingsTitle,
+                        ).memberListViewSettingsTitle,
                       ),
                       availableWidth: constraints.maxWidth,
                     );

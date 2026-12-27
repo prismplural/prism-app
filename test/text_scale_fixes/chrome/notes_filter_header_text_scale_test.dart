@@ -179,8 +179,6 @@ void main() {
     // The 60dp search slot holds the field's content padding plus its line box and
     // the 8dp bottom padding. Whether it still does is read from the rendered field
     // below, not from the scale.
-    final composedScale = system * app;
-
     testWidgets('notes search field stays inside the pinned band ($label)', (
       tester,
     ) async {
